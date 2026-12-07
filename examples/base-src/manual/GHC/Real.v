@@ -18,17 +18,18 @@ Unset Printing Implicit Defensive.
 Require Import ZArith.
 Require Import QArith.
 Require Import QArith.QArith_base.
+Require Coq.QArith.Qabs.
+Require Coq.Strings.String.
+Require GHC.Err.
 
 Definition Rational := QArith_base.Q.
 
-Definition Qabs (q : Rational) : Rational :=
-  match ((QArith_base.Qnum q) ?= 0)%Z with
-    | Lt => QArith_base.Qinv q
-    | _ => q
-  end.
+(* GHC: abs (x :% y) = abs x :% y. *)
+Definition Qabs (q : Rational) : Rational := Coq.QArith.Qabs.Qabs q.
 
+(* GHC: signum (x :% _) = signum x :% 1. *)
 Definition Qsignum (q : Rational) : Rational :=
-  QArith_base.Qmake (Z.sgn (QArith_base.Qnum q)) (QArith_base.Qden q).
+  QArith_base.Qmake (Z.sgn (QArith_base.Qnum q)) 1.
 
 #[global]
 Instance Num_Q__ : Num Rational := {
@@ -37,7 +38,7 @@ Instance Num_Q__ : Num Rational := {
   op_zt__   := QArith_base.Qmult;
   abs         := Qabs;
   fromInteger := fun x => QArith_base.Qmake x 1;
-  negate      := QArith_base.Qinv;
+  negate      := QArith_base.Qopp;
   signum      := Qsignum; }.
 
 
@@ -76,6 +77,26 @@ Class Fractional a `{((Num a))} := {
 Infix "/" := (op_zs__) (left associativity, at level 40).
 
 Notation "'_/_'" := (op_zs__).
+
+(* GHC reduces a quotient ((x :% y) / (x' :% y') = (x * y') % (y * x')), so
+   (1 % 2) / (1 % 2) is 1 % 1, where Qdiv gives 2 # 2: [denominator] would
+   differ. GHC raises RatioZeroDenominator for x / 0 and for recip 0; here both
+   are the base's opaque [GHC.Err.error], so neither computes to a value. *)
+Definition Qdiv_hs (x y : Rational) : Rational :=
+  if Qeq_bool y 0
+  then GHC.Err.error (GHC.Base.hs_string__ "Ratio has zero denominator")
+  else Qred (Qdiv x y).
+
+Definition Qrecip_hs (x : Rational) : Rational :=
+  if Qeq_bool x 0
+  then GHC.Err.error (GHC.Base.hs_string__ "Ratio has zero denominator")
+  else Qred (Qinv x).
+
+#[global]
+Instance Fractional_Q__ : Fractional Rational := {
+  op_zs__      := Qdiv_hs;
+  fromRational := id;
+  recip        := Qrecip_hs }.
 
 Class RealFrac a `{(Real a)} `{(Fractional a)} := {
   ceiling : (forall {b}, (forall `{((Integral b))}, (a -> b))) ;
