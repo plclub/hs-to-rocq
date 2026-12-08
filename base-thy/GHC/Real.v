@@ -80,3 +80,17 @@ Proof.
   - apply Qeq_bool_eq in E. contradiction.
   - apply Qred_correct.
 Qed.
+
+(* Integral Int: div rounds toward negative infinity, as GHC's div does, and
+   agrees with divMod (it used to be the remainder, Z.rem). *)
+Example div_7_2 : GHC.Real.div (7%Z : Int) 2%Z = 3%Z.
+Proof. reflexivity. Qed.
+
+Example div_minus_7_2 : GHC.Real.div ((-7)%Z : Int) 2%Z = (-4)%Z.
+Proof. reflexivity. Qed.
+
+Example div_7_minus_2 : GHC.Real.div (7%Z : Int) (-2)%Z = (-4)%Z.
+Proof. reflexivity. Qed.
+
+Lemma div_is_fst_divMod : forall x y : Int, GHC.Real.div x y = fst (GHC.Real.divMod x y).
+Proof. reflexivity. Qed.

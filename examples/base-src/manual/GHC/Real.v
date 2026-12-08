@@ -125,7 +125,7 @@ Instance instance__Integral_Int__74__ : (Integral Int) := {
   toInteger := id ;
   quot := Z.quot ;
   rem := Z.rem ;
-  div := Z.rem ;
+  div := Z.div ;
   mod_ := Z.modulo ;
   quotRem := Z.quotrem ;
   divMod := fun x y => (Z.div x y, Z.modulo x y) }.
