@@ -47,6 +47,7 @@ PASS = \
   RenameModule \
   Mutrec \
   GADT \
+  GADTIndex \
   Underscore_Module \
   LetPattern \
   AxiomatizeModule \

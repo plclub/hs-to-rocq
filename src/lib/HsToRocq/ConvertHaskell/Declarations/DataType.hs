@@ -43,6 +43,7 @@ import Language.Haskell.Syntax.Extension (dataConCantHappen)
 
 import HsToRocq.Rocq.Gallina as Coq
 import HsToRocq.Rocq.Gallina.Util
+import HsToRocq.Rocq.FreeVars (getFreeVars)
 
 import HsToRocq.Edits.Types
 import HsToRocq.ConvertHaskell.TypeInfo
@@ -168,7 +169,10 @@ convertConDecl curType extraArgs (ConDeclGADT lnames sigTy _doc) = do
 #else
       let mktm = convertLHsSigTypeWithExcls utvm sigTy in
 #endif
-      maybeForall extraArgs <$> mktm (mapMaybe termHead curTypArgs)
+      -- A GADT constructor fixes the indices in its own result type, so only
+      -- the index binders its type mentions are quantified (#238).
+      let usedIndices ty = filter (any (`S.member` getFreeVars ty) . toListOf binderIdents) extraArgs in
+      (\ty -> maybeForall (usedIndices ty) ty) <$> mktm (mapMaybe termHead curTypArgs)
     storeConstructorFields conName $ NonRecordFields 0   -- This is a hack
     pure (conName, [], Just conTy)
 
