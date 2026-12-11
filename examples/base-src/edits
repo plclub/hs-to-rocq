@@ -94,6 +94,7 @@ skip module GHC.Internal.Text.Read
 skip module GHC.Internal.Text.Read.Lex
 skip module GHC.Internal.Text.Show
 skip module GHC.Num.Integer
+rename type GHC.Num.Integer.Integer = GHC.Num.Integer
 skip module GHC.Generics
 skip module Test.QuickCheck
 skip module Data.Complex
