@@ -112,7 +112,7 @@ Definition isSpace : Char -> bool := (fun arg_5__ =>
     (match arg_5__ with
       | c => (let uc := (fromIntegral (ord c) : Word)
              in (if (uc <= #887)
-                then (orb (orb (uc == #32) ((uc - #9) <= #4)) (uc == #160))
+                then (orb (orb (uc == #32) (andb (uc >= #9) (uc <= #13))) (uc == #160))
                 else (iswspace (ord c) /= #0)))
     end)).
 
@@ -123,7 +123,7 @@ Definition isPrint : Char -> bool := (fun arg_14__ =>
 
 Definition isOctDigit : Char -> bool := (fun arg_7__ =>
     (match arg_7__ with
-      | c => (((fromIntegral (ord c - ord &#"0") : Word)) <= #7)
+      | c => (andb (c >= &#"0") (c <= &#"7"))
     end)).
 
 Definition isLower : Char -> bool := (fun arg_16__ =>
@@ -138,13 +138,13 @@ Definition isLatin1 : Char -> bool := (fun arg_2__ =>
 
 Definition isDigit : Char -> bool := (fun arg_6__ =>
     (match arg_6__ with
-      | c => (((fromIntegral (ord c - ord &#"0") : Word)) <= #9)
+      | c => (andb (c >= &#"0") (c <= &#"9"))
     end)).
 
 Definition isHexDigit : Char -> bool := (fun arg_8__ =>
     (match arg_8__ with
-      | c => (orb (orb (isDigit c) (((fromIntegral (ord c - ord &#"A") : Word)) <= #5))
-                  (((fromIntegral (ord c - ord &#"a") : Word)) <= #5))
+      | c => (orb (orb (isDigit c) (andb (c >= &#"A") (c <= &#"F")))
+                  (andb (c >= &#"a") (c <= &#"f")))
     end)).
 
 Definition isControl : Char -> bool := (fun arg_13__ =>
