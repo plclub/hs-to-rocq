@@ -15,6 +15,7 @@
 ./GHC/Enum.v
 ./GHC/List.v
 ./GHC/Real.v
+./GHC/Unicode.v
 ./Termination.v
 ./Data/Bits/Popcount.v
 ./Prelude.v
