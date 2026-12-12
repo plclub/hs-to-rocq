@@ -1,0 +1,2 @@
+data type arguments GADTIndex.Door (indices: s)
+data kinds GADTIndex.Door Type
