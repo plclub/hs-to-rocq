@@ -363,8 +363,9 @@ instance Gallina Term where
   renderGallina' p (InScope tm scope) = maybeParen (p > scopePrec) $
     renderGallina' scopePrec tm <> "%" <> renderIdent scope
 
-  -- Special case the [let 'pat := scrut in body] syntax
-  renderGallina' p (Match [scrut] Nothing [Equation [pat] body])
+  -- Special case the [let 'pat := scrut in body] syntax; only for a plain
+  -- scrutinee, as it has no room for an @as@ or @in@ clause
+  renderGallina' p (Match [scrut@(MatchItem _ Nothing Nothing)] Nothing [Equation [pat] body])
     = maybeParen (p > matchPrec) $
          "let" <+> nest 2 ("'" <> renderGallina pat <+> ":=" </> renderGallina scrut <+> "in")
           <!>  align (renderGallina body)
