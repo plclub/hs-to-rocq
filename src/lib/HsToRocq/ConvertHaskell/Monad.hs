@@ -31,6 +31,7 @@ module HsToRocq.ConvertHaskell.Monad (
   -- ** Within a module
   convUnsupported', convUnsupportedIn, convUnsupportedIns,
   warnConvUnsupported',
+  warnTranslation,
   -- ** Anywhere
   convUnsupportedIn', convUnsupportedIns',
   -- ** Edits
@@ -301,7 +302,11 @@ convUnsupported what =
   convUnsupportedIn what "definition" . showP =<< view currentDefinition
 
 warnConvUnsupported' :: ConversionMonad r m => SrcSpan -> String -> m ()
-warnConvUnsupported' loc what = do
+warnConvUnsupported' loc what = warnTranslation loc (what ++ " unsupported, skipping translation")
+
+-- | A plain warning at a source location, through GHC's diagnostics.
+warnTranslation :: ConversionMonad r m => SrcSpan -> String -> m ()
+warnTranslation loc message = do
   -- GHC 9.x diagnostic pipeline: wrap message in GhcUnknownMessage to
   -- satisfy the typed Messages framework (replaces old mkPlainWarnMsg).
 #if __GLASGOW_HASKELL__ >= 900
@@ -310,7 +315,7 @@ warnConvUnsupported' loc what = do
 #else
   mkMsg <- mkPlainWarnMsg <$> getDynFlags
 #endif
-  let msg = mkMsg loc (text (what ++ " unsupported, skipping translation"))
+  let msg = mkMsg loc (text message)
   logDiagnostics msg
 
 editFailure :: MonadIO m => String -> m a
