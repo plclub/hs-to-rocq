@@ -205,7 +205,7 @@ renderOptRtype = maybe mempty renderRtype
 renderInAnnot :: Maybe (Qualid, [Pattern]) -> Doc
 renderInAnnot Nothing           = mempty
 renderInAnnot (Just (qid,pats)) = softline <> "in" <+> renderGallina qid
-                                                     <+> renderArgs H pats
+                                                     <> softlineIf pats <> renderArgs' (appPrec + 1) H pats
 
 -- Module-local
 data Orientation = H | V
