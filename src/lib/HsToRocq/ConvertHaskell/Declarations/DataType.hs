@@ -23,6 +23,7 @@ import Data.Semigroup (Semigroup(..))
 import Data.Foldable
 import Data.Traversable
 import Data.Maybe
+import qualified Data.Text as T
 import HsToRocq.Util.Monad (failEither)
 import HsToRocq.Util.Traversable
 
@@ -35,6 +36,7 @@ import Control.Monad.Trans.Maybe
 
 import GHC hiding (Name)
 import qualified GHC
+import GHC.Types.Name (nameSrcSpan)
 
 import HsToRocq.Util.GHC.HsTypes (selectorFieldOcc_, noExtCon)
 #if __GLASGOW_HASKELL__ >= 910
@@ -271,6 +273,16 @@ convertDataDecl name tvs defn = do
 
   conNames <- filterM (view . (edits.skippedConstructors.:notContains)) [con | (con,_,_) <- cons]
   storeConstructors coqName conNames
+
+  -- Rocq refuses a constructor with the same name as its type (#240). Unless
+  -- the type is redefined by an edit, say which rename edit fixes it.
+  redefined <- view (edits.redefinitions.at coqName)
+  when (isNothing redefined) $
+    for_ [con | con <- conNames, qualidBase con == qualidBase coqName] $ \con ->
+      warnTranslation (nameSrcSpan (unLoc name)) $
+        "the constructor " ++ T.unpack (qualidToIdent con) ++ " has the same name as its type, which Rocq rejects; "
+          ++ "add an edit such as: rename value " ++ T.unpack (qualidToIdent con) ++ " = "
+          ++ T.unpack (qualidToIdent (qualidMapBase ("Mk_" <>) con))
   for_ conNames $ \con -> do
     storeConstructorType con coqName
     lookupConstructorFields con >>= \case
