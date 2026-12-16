@@ -258,7 +258,9 @@ instance HasFV Qualid Term where
   fvOf (App f xs)              = fvOf f   <> fvOf xs
   fvOf (ExplicitApp qid xs)    = fvOf qid <> fvOf xs
   fvOf (InScope t _scope)      = fvOf t
-  fvOf (Match items oret eqns) = foldMap bvOf items `scopesOver` (fvOf oret <> fvOf eqns)
+  -- The names bound by @as@ and @in@ clauses scope over the @return@ type
+  -- only, not over the equations (or the scrutinees).
+  fvOf (Match items oret eqns) = (foldMap bvOf items `scopesOver` fvOf oret) <> fvOf eqns
   fvOf (Qualid qid)            = fvOf qid
   fvOf (RawQualid qid)         = fvOf qid
   fvOf (Sort _sort)            = mempty
