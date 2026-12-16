@@ -420,10 +420,10 @@ rejectionChecks =
       "unexpected closing"
   , checkRejected "rewrite refuses a dependent match on its left-hand side (#248)" parseEditList
       "rewrite forall x, (match x as y return T with | _ => x end) = x\n"
-      "rewrite rules do not support dependent matches"
+      "dependent matches (as, in or return clauses); found one in the left-hand side: match x"
   , checkRejected "rewrite refuses a dependent match on its right-hand side (#248)" parseEditList
       "rewrite forall x, f x = (match x in Door s return Res s with | _ => x end)\n"
-      "rewrite rules do not support dependent matches"
+      "dependent matches (as, in or return clauses); found one in the right-hand side: match x"
   , checkRejected "fix requires a binder" parseTerm "fix loop {struct n} := n"
       "no binders given for fixpoint"
   , checkRejected "decreasing annotation must follow binders" parseTerm

@@ -691,9 +691,13 @@ uncurry3 f = \(a,b,c) -> f a b c
 -- silently never fire or be substituted wrongly. Refuse it instead.
 simpleMatchesOnly :: MonadParse m => Rewrite -> m Rewrite
 simpleMatchesOnly r@(Rewrite _ ruleLhs ruleRhs)
-  | dependentMatch ruleLhs || dependentMatch ruleRhs = parseError $
-      "rewrite rules do not support dependent matches (as, in or return clauses): " ++ showP ruleLhs
+  | dependentMatch ruleLhs = refuse "left-hand side" ruleLhs
+  | dependentMatch ruleRhs = refuse "right-hand side" ruleRhs
   | otherwise = pure r
+  where
+    refuse side t = parseError $
+      "rewrite rules do not support dependent matches (as, in or return clauses); found one in the "
+        ++ side ++ ": " ++ showP t
 
 dependentMatch :: Data a => a -> Bool
 dependentMatch x = case cast x of
