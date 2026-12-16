@@ -175,6 +175,7 @@ skip class GHC.Internal.Enum.Enum
 
 rename type GHC.IO.FilePath = GHC.Base.String
 rename type GHC.Internal.IO.FilePath = GHC.Base.String
+rename type GHC.Types.Symbol = GHC.Base.String
 
 # Work around the fact that build is higher rank, so the generator
 # expects a non-implicit type argument.
