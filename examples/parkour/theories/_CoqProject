@@ -1,4 +1,5 @@
 -Q . ParkourTheories
+-Q ../spec ParkourTheories
 -Q ../build/run/base ""
 -Q ../build/run/transformers ""
 -Q ../build/run/manual ""
@@ -12,7 +13,9 @@
 COQFLAGS = "$(OTHERFLAGS) $(COQFILTEREDEXTRAFLAGS)"
 ROCQ = "python3 ../scripts/parkour_rocq.py --driver"
 
-Choreography/Execution.v
+Choreography/Channels.v
+Choreography/CommunicationHead.v
+Choreography/DeliveryFacts.v
 Choreography/Histories/CursorHistories.v
 Choreography/Histories/LabelledSteps.v
 Choreography/Histories/LogDecomposition.v
@@ -21,22 +24,22 @@ Choreography/Histories/RoleChronology.v
 Choreography/Histories/SyntaxDecomposition.v
 Choreography/Histories/TransitionArchive.v
 Choreography/Observations.v
-Choreography/Occurrences.v
-Choreography/PendingDeliveries.v
 Choreography/Precedence.v
 Choreography/ReceiveSites.v
 Choreography/Results/CutFamilySoundness.v
 Choreography/Results/FiniteSelection.v
 Choreography/Results/OperandObservations.v
 Choreography/Results/SilentReturns.v
-Choreography/RoleSteps.v
-Choreography/WellFormedness.v
+Choreography/RoleStepFacts.v
+Choreography/StructuralFacts.v
+Choreography/Waiting.v
 Network/Enabledness.v
-Network/Endpoints.v
-Network/Execution.v
-Network/Mailboxes.v
+Network/ExecutionFacts.v
+Network/MailboxFacts.v
+Network/Possible.v
 Network/Scheduling.v
 Network/StepInversion.v
+Projection/AbsentValues.v
 Projection/CommunicationTree/AtomicNodes.v
 Projection/CommunicationTree/ChoiceNodes.v
 Projection/CommunicationTree/CompletedSubtrees.v
@@ -45,7 +48,6 @@ Projection/CommunicationTree/ForkAndBind.v
 Projection/CommunicationTree/ObservationCoverage.v
 Projection/CommunicationTree/PredecessorCoverage.v
 Projection/ConstructorEquations.v
-Projection/EndpointRunner.v
 Projection/FIFO/ChannelLedger.v
 Projection/FIFO/ConsumedOccurrences.v
 Projection/FIFO/FirstEmission.v
@@ -55,16 +57,16 @@ Projection/FIFO/Heads/LoggedPrefix.v
 Projection/FIFO/Heads/PredecessorCriterion.v
 Projection/FIFO/Heads/RootOccurrence.v
 Projection/FIFO/Heads/StaticPath.v
-Projection/FIFO/MessageRepresentation.v
 Projection/FIFO/PayloadAccounting.v
+Projection/FIFO/RepresentationFacts.v
 Projection/FIFO/SendChronology.v
 Projection/Matching/ActionReflection.v
-Projection/Matching/CursorAlignment.v
+Projection/Matching/AlignmentFacts.v
 Projection/Matching/DeliveryAvailability.v
 Projection/Matching/MatchedReceiveSafety.v
 Projection/Matching/ObservationArchive.v
 Projection/Matching/PayloadHistory.v
-Projection/Matching/PrefixRelation.v
+Projection/Matching/PrefixFacts.v
 Projection/Matching/ReceiveConditions.v
 Projection/Matching/ReturnedValues.v
 Projection/Matching/RoleReadiness.v
@@ -89,9 +91,8 @@ Projection/RoleLogs/Families/RegionOwnership.v
 Projection/RoleLogs/OccurrenceScope.v
 Projection/RoleLogs/PrimitiveObservations.v
 Projection/RunCorrespondence.v
-Projection/SessionPaths.v
+Projection/SessionFacts.v
 Protocols/QuorumVoting.v
-Semantics/LocalEffects.v
+Semantics/LocalEffectFacts.v
 Semantics/Roles.v
-Semantics/Runs.v
-Semantics/SharedState.v
+Semantics/RunFacts.v

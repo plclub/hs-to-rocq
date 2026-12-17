@@ -44,6 +44,15 @@ DIRECT = [
     "4b37bb9b4a72a247d55ce94043052c86919f0300566db1d23176058d3ea7b9cf",  # ScheduledTraceContracts
     "846ed227b5a0e515fff2e044535ee8dc235f602ee4de2e713991edb0d91b51e5",  # WrongAnnouncementValue
     "c2b6f45e2fb69edf5ef828bff82834dc69379d86835ca3660c2fe4c453b3b627",  # ScheduledTraceWitnesses
+    # Additional sources at 16ce128e, before splitting the specification.
+    # Only their extracted definitions and statements are frozen going forward.
+    "0c2c62bd402e4557facf907285b10fefa596e43c8bab30f55a12eb4c85f36e2f",  # SessionPaths
+    "2bad0794fe17e8759047bad467d4e867ccefc532d0539e00f9633f6c28bbc766",  # MessageRepresentation
+    "a4a3e7c72772fd373a4eac7d40ade065e7f15ed09d35cc9e709cedb4e83524a1",  # CursorAlignment
+    "dcd9035482d842f62a92ee0925d865fc7060287f1f410e5616ae199ae0fba76c",  # PrefixRelation
+    "2fef06f544b562d195a91333d31ab30cf4dc43c68a3c568439f40d527c5cd53d",  # RunCorrespondence
+    "97819db972f40b46f5a55c27311c4cd7fd3be2e2b065a6fa7a7e89c8424676bb",  # Progress
+    "f7a6f9f7c327c21ab9220f136a6ace730ea2781430650a4a38555cbd17ed4225",  # QuorumVoting
 ]
 
 
@@ -67,13 +76,28 @@ def verify_slice1_inputs() -> None:
         checked(PARKOUR / filename, expected)
 
 
+def migration_rows() -> Iterator[tuple[str, str, str]]:
+    table = checked(PARKOUR / "tests/namespace-migration.tsv", "2e508ce2bdb14d8d21eae8b824ec4fc77cca1d6a09d7a285d8d4bab5a38e71fe")
+    for row in table.decode().splitlines():
+        old, new, path = row.split("\t")
+        yield old, new, path
+
+
+def verify_spec_inputs(root: Path) -> None:
+    # Freeze the isolated load paths and inventory as well as the declarations.
+    checked(root / "spec/_CoqProject", "4a78c2494a19ee6652c5ba466c5d1877a389555cd67c97728f1ad5d61f45b22d")
+    sources = {root / path: new for _, new, path in migration_rows() if path.startswith("spec/")}
+    if sources.keys() != set((root / "spec").rglob("*.v")):
+        raise SystemExit("spec/ sources differ from the frozen specification")
+    for source, expected in sources.items():
+        checked(source, expected)
+
+
 def verify(root: Path, generated: Path, *, local: bool) -> None:
     # One historical input may now live in more than one module. Check each
     # part, including the library definitions used by an independent fixture.
-    table = checked(PARKOUR / "tests/namespace-migration.tsv", "dfa5b91c676d956f32351a92b512e017bd1f9e4db1519075fdaefd2cd622a5af")
     relocated: dict[str, list[tuple[str, str]]] = {}
-    for row in table.decode().splitlines():
-        old, new, path = row.split("\t")
+    for old, new, path in migration_rows():
         relocated.setdefault(old, []).append((new, path))
     needed = set[str]()
     for name, anchor in (LOCAL if local else MANIFESTS).items():
@@ -89,7 +113,9 @@ def verify(root: Path, generated: Path, *, local: bool) -> None:
                 needed.add(expected)
             else:
                 checked(PARKOUR / relative, expected)
-    if not local:
+    if local:
+        needed.add("4fbbb0707a9567c5c1a2689b4cd21b8294c64b8c4a1b955e847aae02f235631b")  # DeadlockLocal
+    else:
         needed.update(DIRECT)
         if needed != relocated.keys():
             raise SystemExit("namespace migration does not account for every frozen source")

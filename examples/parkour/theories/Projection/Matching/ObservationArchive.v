@@ -1,3 +1,5 @@
+From ParkourTheories Require Import Choreography.DeliveryFacts
+  Projection.FIFO.RepresentationFacts Projection.Matching.PrefixFacts.
 From Stdlib Require Import Lists.List Logic.Eqdep_dec.
 From ParkourTheories Require Import Choreography.Occurrences
   Choreography.PendingDeliveries Choreography.RoleSteps Choreography.Execution

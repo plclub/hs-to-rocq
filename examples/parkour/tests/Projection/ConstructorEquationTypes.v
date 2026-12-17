@@ -1,5 +1,6 @@
 (* Independent slice-7 constructor contracts. Freeze this file before proving
    them; all trees below are literal generated control, not an interpreter. *)
+From ParkourTheories Require Import Projection.AbsentValues.
 Require Import Parkour.Symbol Parkour.Codec Control.Monad.Tree
   Choreography.Network Choreography.Choreo2.
 Require Control.Monad.Trans.Reader Data.Either.

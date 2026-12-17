@@ -1,3 +1,4 @@
+From ParkourTheories Require Import Projection.FIFO.RepresentationFacts.
 From Stdlib Require Import Lists.List Logic.Eqdep_dec.
 From ParkourTheories Require Import Projection.Matching.PrefixRelation
   Projection.FIFO.MessageRepresentation Choreography.Occurrences

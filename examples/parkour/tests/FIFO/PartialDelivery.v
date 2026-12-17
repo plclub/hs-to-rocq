@@ -1,3 +1,5 @@
+From ParkourTheories Require Import Projection.FIFO.RepresentationFacts
+  Projection.Matching.AlignmentFacts Projection.Matching.PrefixFacts.
 From Stdlib Require Import Lists.List Strings.String.
 From ParkourTheories Require Import Tests.FIFO.ScheduledTraceContracts
   Network.Mailboxes Network.Endpoints Network.Execution Choreography.Occurrences

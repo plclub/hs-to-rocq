@@ -1,3 +1,5 @@
+From ParkourTheories Require Import Choreography.Channels
+  Choreography.CommunicationHead.
 From Stdlib Require Import Lists.List.
 Require Import Choreography.Choreo2 Control.Monad.Tree Parkour.Symbol.
 From ParkourTheories.Choreography Require Import Occurrences PendingDeliveries

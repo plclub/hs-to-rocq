@@ -1,5 +1,6 @@
 -Q . ParkourTheories.Tests
 -Q ../theories ParkourTheories
+-Q ../spec ParkourTheories
 -Q ../build/run/base ""
 -Q ../build/run/transformers ""
 -Q ../build/run/manual ""
@@ -46,6 +47,7 @@ Projection/ProjectedRoleReadiness.v
 Projection/QuantifiedGuarantees.v
 Projection/RunAndProgressTypes.v
 Projection/RunCorrespondenceTypes.v
+Projection/Specification.v
 Projection/WrongSessionAndMissingSend.v
 Protocols/QuorumProgress.v
 Protocols/QuorumWellFormedness.v

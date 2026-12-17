@@ -1,3 +1,5 @@
+From ParkourTheories Require Import Projection.FIFO.RepresentationFacts
+  Projection.Matching.PrefixFacts.
 From Stdlib Require Import Lists.List.
 From ParkourTheories Require Import Choreography.Histories.CursorHistories
   Choreography.Occurrences Choreography.PendingDeliveries Choreography.RoleSteps
@@ -168,7 +170,7 @@ Proof.
   pose (P := fun B (t : Choreo M sender B) =>
     outgoing t [] recipient = outgoing (c sender) [] recipient).
   pose proof (prefix_root_ok _ R sender A P _ _ _
-    (PrefixRelation.prefix_source_run model stores input R A c _ _ _ _ _ Prefix)
+    (PrefixFacts.prefix_source_run model stores input R A c _ _ _ _ _ Prefix)
     (fun _ => eq_refl)) as Good.
   assert (Root : root_ok sender P (plug C (Code [] code))).
   { clear -Good Sil. induction Sil; [exact Good|].
@@ -281,7 +283,7 @@ Theorem source_originals_root {M E Store Input}
 Proof.
   intros [_ [Q WF]] Prefix p Member X kind sender rd Site.
   pose proof (coherent_root_reader WF p Member (fun r h => h)) as Reader.
-  pose proof (PrefixRelation.prefix_source_run model stores input R A c
+  pose proof (PrefixFacts.prefix_source_run model stores input R A c
     _ _ _ _ _ Prefix) as Run.
   destruct (root_site_contract (shared_model model) R p A c (stores,input)
     tc s X kind sender rd _ Run Site Reader)

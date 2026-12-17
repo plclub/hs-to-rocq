@@ -1,18 +1,15 @@
 From Stdlib Require Import Lists.List.
 From ParkourTheories Require Import Semantics.LocalEffects Semantics.SharedState
   Projection.Matching.PrefixRelation Network.Scheduling.
-From ParkourTheories.Projection.Matching Require RoleReadiness.
-From ParkourTheories.Projection.Matching Require DeliveryAvailability.
-From ParkourTheories Require Projection.Matching.MatchedReceiveSafety
-  Choreography.WellFormedness.
-From ParkourTheories Require Projection.Matching.ActionReflection
-  Semantics.Runs.
-From ParkourTheories Require Choreography.Execution Network.Execution
-  Projection.Matching.CursorAlignment.
-Require Choreography.Network Choreography.Choreo2 Parkour.Symbol.
-Import ListNotations.
-
+From ParkourTheories.Projection Require Contracts.
 From ParkourTheories.Projection Require Import RunCorrespondence.
+From ParkourTheories.Projection.Matching Require PrefixFacts AlignmentFacts
+  RoleReadiness DeliveryAvailability MatchedReceiveSafety ActionReflection.
+From ParkourTheories Require Choreography.WellFormedness
+  Semantics.Runs Semantics.RunFacts.
+From ParkourTheories Require Choreography.Execution Network.Execution.
+Require Choreography.Network Choreography.Choreo2 Parkour.Symbol.
+Import PrefixFacts (terminal_queues, prefix_state).
 
 Section Preservation.
 Context {M E : Type -> Type} {Store Input : Type}.
@@ -43,7 +40,7 @@ Proof.
     apply (proj1 (all_returns (shared_model model) roster A f q st)) in Final.
     intros p member. destruct (proj1 Final p member) as [x Hx].
     exists x. destruct (Align p member) as [Ha].
-    eapply CursorAlignment.aligned_returns; eassumption.
+    eapply AlignmentFacts.aligned_returns; eassumption.
 Qed.
 
 Lemma matched_source_final source_trace source network_trace network :
@@ -82,7 +79,7 @@ Lemma initial_inputs_available :
     (@network_initial M E Store Input stores input roster A program).
 Proof.
   intros p Hr.
-  eexists; exists (CursorAlignment.generated_initial_alignment
+  eexists; exists (AlignmentFacts.generated_initial_alignment
     (shared_model model) Choreography.Network.Root p (A p) (program p)).
   split.
   - cbn. induction roster as [|r rs IH]; cbn in *; [contradiction|].
@@ -190,7 +187,7 @@ Proof.
   destruct (schedule_from_safe_receives model stores input roster A program ND
     Safe network_trace network Net) as (source_trace & source & Run & H).
   exists source_trace, source. split; [exact Run|]. split; [exact H|].
-  eapply Runs.ready_stuck_reflection; [|exact Stuck].
+  eapply RunFacts.ready_stuck_reflection; [|exact Stuck].
   exact (matched_ready_from_inputs model stores input roster A program
     source_trace source network_trace network H
     (Available _ _ _ _ H)).
@@ -222,24 +219,7 @@ Proof.
 Qed.
 
 Theorem matched_ready :
-  WellFormedness.well_formed roster M A program ->
-  forall source_trace source network_trace network,
-    Choreography.Execution.run (shared_model model) roster
-      (@source_initial M E Store Input stores input A program)
-      source_trace source ->
-    Network.Execution.run (shared_model model) roster
-      (@network_initial M E Store Input stores input roster A program)
-      network_trace network ->
-    matches model stores input roster A program source_trace source
-      network_trace network ->
-    (Choreography.Execution.final (shared_model model) roster source \/
-      exists a next_source,
-        Choreography.Execution.step (shared_model model) roster source a
-          next_source) ->
-    Network.Execution.final (shared_model model) network \/
-      exists b next_network,
-        Network.Execution.step (shared_model model) roster
-          network b next_network.
+  Contracts.matched_ready model stores input roster A program.
 Proof.
   intros Formed source_trace source network_trace network Source Network Match
     Ready.
@@ -251,23 +231,7 @@ Proof.
 Qed.
 
 Theorem epp_preserves_deadlock_freedom :
-  WellFormedness.well_formed roster M A program ->
-  (forall source_trace source,
-    Choreography.Execution.run (shared_model model) roster
-      (@source_initial M E Store Input stores input A program)
-      source_trace source ->
-    Choreography.Execution.final (shared_model model) roster source \/
-      exists a next_source,
-        Choreography.Execution.step (shared_model model) roster source a
-          next_source) ->
-  forall network_trace network,
-    Network.Execution.run (shared_model model) roster
-      (@network_initial M E Store Input stores input roster A program)
-      network_trace network ->
-    Network.Execution.final (shared_model model) network \/
-      exists b next_network,
-        Network.Execution.step (shared_model model) roster
-          network b next_network.
+  Contracts.epp_preserves_deadlock_freedom model stores input roster A program.
 Proof.
   intros Formed Source.
   apply preservation_from_frontiers.
@@ -279,25 +243,7 @@ Proof.
 Qed.
 
 Theorem deadlock_reflection :
-  WellFormedness.well_formed roster M A program ->
-  forall network_trace network,
-    Network.Execution.run (shared_model model) roster
-      (@network_initial M E Store Input stores input roster A program)
-      network_trace network ->
-    (~ Network.Execution.final (shared_model model) network /\
-      forall b next_network,
-        ~ Network.Execution.step (shared_model model) roster network b
-          next_network) ->
-    exists source_trace source,
-      Choreography.Execution.run (shared_model model) roster
-        (@source_initial M E Store Input stores input A program)
-        source_trace source /\
-      matches model stores input roster A program
-        source_trace source network_trace network /\
-      (~ Choreography.Execution.final (shared_model model) roster source /\
-        forall a next_source,
-          ~ Choreography.Execution.step (shared_model model) roster source a
-            next_source).
+  Contracts.deadlock_reflection model stores input roster A program.
 Proof.
   intro Formed.
   apply reflection_from_frontiers.

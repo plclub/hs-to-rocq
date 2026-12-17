@@ -4,85 +4,19 @@ From ParkourTheories Require Import Semantics.LocalEffects
   Choreography.Occurrences Choreography.PendingDeliveries Choreography.RoleSteps
   Network.Mailboxes Network.Endpoints Network.Enabledness Network.StepInversion
   Projection.SessionPaths Semantics.Roles Projection.ConstructorEquations
-  Projection.EndpointRunner.
+  Projection.EndpointRunner Projection.Matching.CursorAlignment
+  Projection.SessionFacts Choreography.Channels Choreography.DeliveryFacts
+  Projection.AbsentValues Choreography.RoleStepFacts.
 Require Import Parkour.Symbol Parkour.Codec Control.Monad.Tree.
 Require Choreography.Choreo2.
 Import Choreography.Network.
 Import Choreography.Choreo2 (Choreo, At, unAt, Comm, Cond).
 Import ListNotations.
 
-(* A concrete, finite administrative fragment. In particular Exec, Send and
-   Recv cannot be hidden here, even if a surrounding continuation ignores them.
-   *)
 Section Alignment.
 Context {M E : Type -> Type} {Store : Type}.
 Variable model : local_model M E Symbol Store.
-
-Inductive administrative : forall X, @control M E X -> X -> Prop :=
-| AdminPure X (x : X) : administrative X (CPure x) x
-| AdminBind X Y t (k : X -> @control M E Y) x y :
-    administrative X t x -> administrative Y (k x) y ->
-    administrative Y (CBind t k) y
-| AdminApp X Y f t (g : X -> Y) x :
-    administrative (X -> Y) f g -> administrative X t x ->
-    administrative Y (CApp f t) (g x).
-
-(* The session is an index of code, not an approximation of its occurrence.
-   App changes both indices; Bind and choice change only the source occurrence.
-   Every continuation below is the actual source/target continuation. *)
 Variable root_session : SessionId.
-
-Inductive aligned (p : Symbol) :
-    forall X, @cursor M E p X -> @control M E X -> Type :=
-| AlignReturned X (x : X) n :
-    administrative X n x -> aligned p X (Returned x) n
-| AlignSilent X t u n :
-    silent model X t u -> aligned p X u n -> aligned p X t n
-| AlignSeq X Y o t n (k : X -> Choreo M p Y) j :
-    aligned p X t n ->
-    (forall x, aligned p Y (Code (child o BindBody) (k x)) (j x)) ->
-    aligned p Y (Seq o t k) (CBind n j)
-| AlignFork X Y f t nf nt :
-    aligned p (X -> Y) f nf -> aligned p X t nt ->
-    aligned p Y (Fork f t) (CApp nf nt)
-| AlignAdministrative X Y (c : @cursor M E p Y) n
-    (k : X -> @control M E Y) x :
-    administrative X n x -> aligned p Y c (k x) ->
-    aligned p Y c (CBind n k)
-| AlignExec X o (e : M X) :
-    aligned p (At X p p)
-      (RoleSteps.Local o (interpret_local _ _ _ _ model X e))
-      (CBind (CPerf (Exec e)) (fun x => CPure (here_at x)))
-| AlignLocal X o (t : itree E X) :
-    aligned p (At X p p) (RoleSteps.Local o t)
-      (CBind (CLocal t) (fun x => CPure (here_at x)))
-| AlignSend X d o sh rd kl kd v (neq : d <> p) :
-    aligned p (At X d p)
-      (Code o (Perf (@Comm M p X p d sh rd kl kd MkSSymbol v MkSSymbol)))
-      (CBind (CPure (session_at o root_session)) (fun tag =>
-        CApp (CBind (CPerf (@Send M X sh tag (unAt v eq_refl) d))
-                   (fun _ => CPure (fun z : At X d p => z)))
-             (CPure (off_at neq))))
-| AlignReceive X l o sh rd kl kd v (neq : l <> p) :
-    aligned p (At X p p)
-      (Code o (Perf (@Comm M p X l p sh rd kl kd MkSSymbol v MkSSymbol)))
-      (CBind (CPure (session_at o root_session)) (fun tag =>
-        CBind (CPerf (@Recv M X rd tag l))
-              (fun x => CPure (here_at x))))
-| AlignAnnounce X Y o sh rd kl v (k : X -> Choreo M p Y) j :
-    (forall x, aligned p Y (Code (child o ChoiceBody) (k x)) (j x)) ->
-    aligned p Y
-      (Code o (Perf (@Cond M p X p Y sh rd kl MkSSymbol v k)))
-      (CBind (CBind (CPure (session_at o root_session))
-                   (fun tag => CPerf (@BCast M X sh tag (unAt v eq_refl))))
-             (fun _ => j (unAt v eq_refl)))
-| AlignHear X Y l o sh rd kl v (k : X -> Choreo M p Y)
-    (neq : l <> p) j :
-    (forall x, aligned p Y (Code (child o ChoiceBody) (k x)) (j x)) ->
-    aligned p Y
-      (Code o (Perf (@Cond M p X l Y sh rd kl MkSSymbol v k)))
-      (CBind (CBind (CPure (session_at o root_session))
-                   (fun tag => CPerf (@Recv M X rd tag l))) j).
 
 Lemma absent_off X l p (h : l <> p) :
   @absent X l p h = off_at h.
@@ -95,10 +29,11 @@ Qed.
 
 Definition tree_alignment p
     (primitive : forall X (e : Choreography.Choreo2.ChoreoSig M p X) o,
-      aligned p X (Code o (Perf e))
+      aligned model root_session p X (Code o (Perf e))
         (load (runner (Perf e) (session_at o root_session))))
     X (c : Choreo M p X) o :
-    aligned p X (Code o c) (load (runner c (session_at o root_session))).
+    aligned model root_session p X (Code o c)
+      (load (runner c (session_at o root_session))).
 Proof.
   revert o.
   induction c as [X e | X x | X Y f IHf t IHt | X Y t IHt k IHk];
@@ -121,7 +56,7 @@ Defined.
 
 Definition primitive_alignment p X (e : Choreography.Choreo2.ChoreoSig M p X) o
   :
-  aligned p X (Code o (Perf e))
+  aligned model root_session p X (Code o (Perf e))
     (load (runner (Perf e) (session_at o root_session))).
 Proof.
   revert X e o.
@@ -159,7 +94,7 @@ Proof.
               apply AlignReturned. apply AdminPure.
     + destruct sl. destruct (symbol_eq_dec l p) as [eq | neq].
       * subst l. rewrite runner_cond_owner. cbn [load].
-        apply (AlignAnnounce p X Y o sh rd kl v k
+        apply (AlignAnnounce model root_session p X Y o sh rd kl v k
                  (fun x => load (runner (k x) sid))).
         intros x. unfold sid.
         rewrite <- (session_at_child o ChoiceBody root_session).
@@ -172,7 +107,8 @@ Proof.
 Defined.
 
 Theorem initial_alignment p X o (c : Choreo M p X) :
-  aligned p X (Code o c) (load (runner c (session_at o root_session))).
+  aligned model root_session p X (Code o c)
+    (load (runner c (session_at o root_session))).
 Proof. exact (tree_alignment p (primitive_alignment p) X c o). Qed.
 
 Lemma administrative_returns X n (x : X) :
@@ -215,7 +151,7 @@ Proof.
 Qed.
 
 Theorem aligned_returns p X c n (y : X) :
-  aligned p X c n ->
+  aligned model root_session p X c n ->
   Endpoints.returns model X n y ->
   RoleSteps.returns model c y.
 Proof.
@@ -283,7 +219,8 @@ Definition delivery_at X kind o sender p (rd : Read X) sid
     @read X rd w = Some x ->
     exists sq', take_first_on_source_channel kind o sender p x sq sq'.
 
-Fixpoint delivery_consistent p X c n (a : aligned p X c n)
+Fixpoint delivery_consistent p X c n
+    (a : aligned model root_session p X c n)
     (q : queues) (sq : list pending) : Prop.
 Proof.
   destruct a as
@@ -316,7 +253,8 @@ Proof.
     sq).
 Defined.
 
-Lemma empty_delivery_consistent p X c n (Ha : aligned p X c n) sq :
+Lemma empty_delivery_consistent p X c n
+    (Ha : aligned model root_session p X c n) sq :
   delivery_consistent p X c n Ha empty_queues sq.
 Proof.
   induction Ha; cbn [delivery_consistent]; try exact I; try tauto.
@@ -326,7 +264,7 @@ Proof.
 Qed.
 
 Corollary generated_initial_alignment p X (c : Choreo M p X) :
-  aligned p X (Code [] c) (load (runner c root_session)).
+  aligned model root_session p X (Code [] c) (load (runner c root_session)).
 Proof. exact (initial_alignment p X [] c). Qed.
 
 Variable participants : list role.
@@ -370,13 +308,14 @@ Qed.
 (* A single real endpoint action reflects to a source action, after only
    finite source bookkeeping. The result retains actual local resumptions
    and actual continuation arguments. No scheduling/progress premise occurs. *)
-Theorem aligned_step p X c n (Ha : aligned p X c n)
+Theorem aligned_step p X c n (Ha : aligned model root_session p X c n)
     q s sq na n' q' s' :
   delivery_consistent p X c n Ha q sq ->
   StepInversion.step_view model participants p n q s na n' q' s' ->
   exists sa c' sq',
     role_step model participants X c s sq sa c' s' sq' /\
-    action_matches sa na /\ inhabited (aligned p X c' n').
+    action_matches sa na /\
+    inhabited (aligned model root_session p X c' n').
 Proof.
   revert q s sq na n' q' s'.
   induction Ha as
@@ -509,13 +448,14 @@ Proof.
       destruct Hr as [tag [_ Hfalse]]. contradiction.
 Qed.
 
-Corollary network_action_reflects p X c n (Ha : aligned p X c n)
-    q s sq na n' q' s' :
+Corollary network_action_reflects p X c n
+    (Ha : aligned model root_session p X c n) q s sq na n' q' s' :
   delivery_consistent p X c n Ha q sq ->
   Endpoints.step model participants p X n q s na n' q' s' ->
   exists sa c' sq',
     role_step model participants X c s sq sa c' s' sq' /\
-    action_matches sa na /\ inhabited (aligned p X c' n').
+    action_matches sa na /\
+    inhabited (aligned model root_session p X c' n').
 Proof.
   intros Hco Hs. eapply aligned_step; [exact Hco |].
   apply view_of_step. exact Hs.
@@ -527,7 +467,8 @@ Corollary generated_initial_action_reflects p X (c : Choreo M p X)
     empty_queues s na n' q' s' ->
   exists sa c' sq',
     role_step model participants X (Code [] c) s [] sa c' s' sq' /\
-    action_matches sa na /\ inhabited (aligned p X c' n').
+    action_matches sa na /\
+    inhabited (aligned model root_session p X c' n').
 Proof.
   intro Hs. eapply network_action_reflects with
       (Ha := generated_initial_alignment p X c).

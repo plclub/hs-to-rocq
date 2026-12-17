@@ -14,6 +14,7 @@ audit_environment = cache(switch_environment)
 
 def project_loads(root: Path) -> list[str]:
     return ["-Q", str(root / "theories"), "ParkourTheories",
+            "-Q", str(root / "spec"), "ParkourTheories",
             "-Q", str(root / "tests"), "ParkourTheories.Tests"]
 
 

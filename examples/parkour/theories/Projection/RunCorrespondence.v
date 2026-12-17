@@ -1,12 +1,14 @@
 From Stdlib Require Import Lists.List.
 From ParkourTheories Require Import Semantics.LocalEffects Semantics.SharedState
   Projection.Matching.PrefixRelation.
-From ParkourTheories Require Projection.Matching.MatchedReceiveSafety
-  Choreography.WellFormedness.
-From ParkourTheories Require Projection.Matching.ActionReflection
-  Semantics.Runs.
+From ParkourTheories.Projection Require Contracts.
+From ParkourTheories.Projection.Matching Require PrefixFacts
+  MatchedReceiveSafety ActionReflection.
+From ParkourTheories Require Choreography.WellFormedness
+  Semantics.Runs Semantics.RunFacts.
 From ParkourTheories Require Choreography.Execution Network.Execution.
 Require Choreography.Choreo2 Parkour.Symbol.
+Import PrefixFacts (initial_matches).
 Import ListNotations.
 
 Section RunCorrespondence.
@@ -39,7 +41,7 @@ Lemma network_run_snoc_view initial trace reached :
     trace reached.
 Proof.
   intro H; induction H; [constructor|].
-  apply Runs.run_cons_iff. eauto.
+  apply RunFacts.run_cons_iff. eauto.
 Qed.
 
 Lemma schedule_from_safe_receives :
@@ -90,17 +92,7 @@ Proof.
 Qed.
 
 Theorem network_run_has_source :
-  WellFormedness.well_formed roster M A program ->
-  forall network_trace network,
-    Network.Execution.run (shared_model model) roster
-      (@network_initial M E Store Input stores input roster A program)
-      network_trace network ->
-    exists source_trace source,
-      Choreography.Execution.run (shared_model model) roster
-        (@source_initial M E Store Input stores input A program)
-        source_trace source /\
-      matches model stores input roster A program source_trace source
-        network_trace network.
+  Contracts.network_run_has_source model stores input roster A program.
 Proof.
   intro Formed.
   apply schedule_from_safe_receives.

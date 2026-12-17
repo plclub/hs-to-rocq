@@ -1,0 +1,32 @@
+-Q . ParkourTheories
+-Q ../build/run/base ""
+-Q ../build/run/transformers ""
+-Q ../build/run/manual ""
+-Q ../lib ""
+-docroot ParkourTheories
+-arg -q
+-arg -w
+-arg +all
+# Use the compiler's native-code default. Rocq 9.0's makefile otherwise adds
+# a deprecated flag and suppresses its warning after our -w +all.
+COQFLAGS = "$(OTHERFLAGS) $(COQFILTEREDEXTRAFLAGS)"
+ROCQ = "python3 ../scripts/parkour_rocq.py --driver"
+
+Choreography/Execution.v
+Choreography/Occurrences.v
+Choreography/PendingDeliveries.v
+Choreography/RoleSteps.v
+Choreography/WellFormedness.v
+Network/Endpoints.v
+Network/Execution.v
+Network/Mailboxes.v
+Projection/Contracts.v
+Projection/EndpointRunner.v
+Projection/FIFO/MessageRepresentation.v
+Projection/Matching/CursorAlignment.v
+Projection/Matching/PrefixRelation.v
+Projection/SessionPaths.v
+Protocols/ClientContracts.v
+Semantics/LocalEffects.v
+Semantics/Runs.v
+Semantics/SharedState.v

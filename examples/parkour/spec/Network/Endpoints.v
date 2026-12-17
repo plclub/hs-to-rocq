@@ -93,65 +93,11 @@ Inductive step (p : role) :
     step p A x q s a x' q' s' ->
     step p B (CApp f x) q s a (CApp f x') q' s'.
 
-(* Necessary conditions used for negative scheduling tests. They do not
-   define the operational relation, and grant no step by themselves. *)
-Fixpoint return_shape {A} (t : control A) : Prop :=
-  match t with
-  | CPure _ => True
-  | CPerf e =>
-      match e with
-      | Exec e => exists x, local_return (interpret_local _ _ _ _ model _ e) x
-      | _ => False
-      end
-  | CLocal t => exists x, local_return t x
-  | CBind u _ => return_shape u
-  | CApp f x => return_shape f /\ return_shape x
-  end.
-
-Lemma returns_shape A (t : control A) x :
-  returns A t x -> return_shape t.
-Proof. intros H. induction H; cbn; eauto. Qed.
-
-Fixpoint possible {A} (p : role) (t : control A) (q : queues) (s : Store) : Prop
-  :=
-  match t with
-  | CPure _ => False
-  | CPerf e =>
-      match e with
-      | @Recv _ X rd sid sender =>
-          exists w ws (x : X),
-            q (sender,p,sid) = w :: ws /\ @read X rd w = Some x
-      | Exec e => exists a t' s',
-          local_step (reply_local _ _ _ _ model) p
-            (interpret_local _ _ _ _ model _ e) s a t' s'
-      | _ => True
-      end
-  | CLocal t => exists a t' s',
-      local_step (reply_local _ _ _ _ model) p t s a t' s'
-  | CBind u k =>
-      possible p u q s \/ exists x, returns _ u x /\ possible p (k x) q s
-  | CApp f x => possible p f q s \/ possible p x q s
-  end.
-
-Lemma step_possible p A (t u : control A) q s a q' s' :
-  step p A t q s a u q' s' -> possible p t q s.
-Proof. intros H. induction H; cbn; eauto 8. Qed.
-
 Inductive endpoint : Type :=
 | Endpoint : forall A, role -> control A -> endpoint.
 
 Definition endpoint_final (e : endpoint) : Prop :=
   match e with Endpoint A _ t => exists x, returns A t x end.
-
-Definition endpoint_possible (q : queues) (s : Store) (e : endpoint) : Prop :=
-  match e with Endpoint _ p t => possible p t q s end.
-
-Fixpoint endpoints_possible (q : queues) (s : Store) (es : list endpoint) : Prop
-  :=
-  match es with
-  | [] => False
-  | e :: rest => endpoint_possible q s e \/ endpoints_possible q s rest
-  end.
 
 End Machine.
 

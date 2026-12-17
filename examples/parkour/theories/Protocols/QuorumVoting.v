@@ -1,17 +1,9 @@
-From Stdlib Require Import Lists.List Strings.String.
-Require Import Main.
+From Stdlib Require Import Lists.List.
 From ParkourTheories.Choreography Require Import WellFormedness.
-From ParkourTheories Require Projection.Progress Semantics.SharedState
-  Choreography.Execution Network.Execution Projection.Matching.PrefixRelation.
-Require Import Choreography.Choreo2 Control.Monad.Tree Parkour.Codec
-  Parkour.Symbol.
-Import ListNotations.
-
-Definition quorum_roles : list Symbol :=
-  [GHC.Base.hs_string__ "candidate";
-   GHC.Base.hs_string__ "voter1";
-   GHC.Base.hs_string__ "voter2";
-   GHC.Base.hs_string__ "voter3"].
+From ParkourTheories Require Projection.Progress Protocols.ClientContracts.
+Require Main Choreography.Choreo2 Control.Monad.Tree Data.Functor GHC.Base.
+Require Import Parkour.Codec.
+Import ClientContracts (quorum_roles).
 
 Lemma bool_wire : wire_law show_bool read_bool.
 Proof.
@@ -34,9 +26,7 @@ Ltac quorum_structure :=
       [ | | intros; reflexivity ];
       [ quorum_structure | intros; quorum_structure ] ].
 
-Theorem quorum_well_formed :
-  well_formed quorum_roles Parkour.Runtime.IO
-    (fun _ : Symbol => unit) (@Main.quorumVoting).
+Theorem quorum_well_formed : ClientContracts.quorum_well_formed.
 Proof.
   split.
   - unfold quorum_roles.
@@ -52,31 +42,7 @@ Proof.
     quorum_structure.
 Qed.
 
-(* Local effects may block. The corollary transfers source deadlock freedom;
-   it does not assume that STM, or any other local effect, is total. *)
-Theorem quorum_deadlock_freedom :
-  forall (E : Type -> Type) (Store Input : Type)
-    (model : LocalEffects.local_model Parkour.Runtime.IO E Symbol
-      (Store * Input))
-    (stores : Symbol -> Store) (input : Input),
-  (forall source_trace source,
-    Choreography.Execution.run (SharedState.shared_model model) quorum_roles
-      (Choreography.Execution.initial (@Main.quorumVoting) (stores, input))
-      source_trace source ->
-    Choreography.Execution.final (SharedState.shared_model model)
-      quorum_roles source \/
-      exists action next_source,
-        Choreography.Execution.step (SharedState.shared_model model)
-          quorum_roles source action next_source) ->
-  forall network_trace network,
-    Network.Execution.run (SharedState.shared_model model) quorum_roles
-      (@PrefixRelation.network_initial Parkour.Runtime.IO E Store Input
-        stores input quorum_roles (fun _ => unit) (@Main.quorumVoting))
-      network_trace network ->
-    Network.Execution.final (SharedState.shared_model model) network \/
-      exists action next_network,
-        Network.Execution.step (SharedState.shared_model model)
-          quorum_roles network action next_network.
+Theorem quorum_deadlock_freedom : ClientContracts.quorum_deadlock_freedom.
 Proof.
   intros E Store Input model stores input.
   exact (Progress.epp_preserves_deadlock_freedom

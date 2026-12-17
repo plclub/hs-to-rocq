@@ -1,3 +1,4 @@
+From ParkourTheories Require Import Projection.Matching.PrefixFacts.
 From Stdlib Require Import Lists.List.
 From ParkourTheories Require Import Semantics.LocalEffects
   Choreography.RoleSteps Choreography.Execution
@@ -70,7 +71,7 @@ Proof.
       _ _ _ _ _ _ _ _ _ _ _ _ _ Obs) as D.
     pose proof (CursorHistories.role_step_actor
       (shared_model model) R _ _ _ _ _ _ _ _ _
-      (PrefixRelation.decorated_source (shared_model model) R
+      (PrefixFacts.decorated_source (shared_model model) R
         _ _ _ _ _ _ _ _ _ _ _ _ D)) as Same.
     rewrite <- Frame by congruence. rewrite Source. exact (IH p).
 Qed.

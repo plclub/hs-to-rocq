@@ -34,16 +34,6 @@ Inductive step : configuration -> (@action E Store) -> configuration ->
           {| endpoints := pre ++ Endpoint A p t' :: post;
              mailboxes := q'; shared_store := s' |}.
 
-Lemma nstep_possible n a n' :
-  step n a n' ->
-  endpoints_possible model (mailboxes n) (shared_store n) (endpoints n).
-Proof.
-  intros H. destruct H. cbn. revert pre.
-  fix IH 1. intros [|e pre]; cbn.
-  - left. cbn. eapply step_possible. eassumption.
-  - right. apply IH.
-Qed.
-
 Definition final (n : configuration) : Prop :=
   Forall (endpoint_final model) (endpoints n) /\
   forall k, mailboxes n k = [].
@@ -54,10 +44,3 @@ Inductive run : configuration -> list (@action E Store) -> configuration -> Prop
 | RunCons : forall n a u tr v,
     step n a u -> run u tr v -> run n (a :: tr) v.
 End Machine.
-
-Lemma orphan_not_final {M E Store} (model : local_model M E role Store)
-    (n : @configuration M E Store) k w ws :
-  @mailboxes M E Store n k = w :: ws -> ~ final model n.
-Proof.
-  intros H [_ Hempty]. specialize (Hempty k). congruence.
-Qed.

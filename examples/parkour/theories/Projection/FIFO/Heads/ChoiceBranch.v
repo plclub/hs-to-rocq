@@ -1,3 +1,5 @@
+From ParkourTheories Require Import Projection.FIFO.RepresentationFacts
+  Projection.Matching.PrefixFacts Projection.SessionFacts.
 From Stdlib Require Import Lists.List.
 From ParkourTheories Require Import Choreography.Occurrences
   Choreography.PendingDeliveries Choreography.RoleSteps Choreography.Execution

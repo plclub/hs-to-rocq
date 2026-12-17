@@ -1,37 +1,14 @@
 From Stdlib Require Import Lists.List Sorting.Sorted Arith.PeanoNat.
 From ParkourTheories Require Import Choreography.Occurrences
   Choreography.PendingDeliveries Choreography.RoleSteps Choreography.Precedence
-  Projection.SessionPaths Network.Mailboxes Network.Endpoints.
+  Choreography.Channels Projection.SessionPaths Projection.SessionFacts
+  Network.Mailboxes Network.MailboxFacts Network.Endpoints
+  Projection.FIFO.MessageRepresentation.
 Require Import Parkour.Codec.
 Import ListNotations.
 
-(* Ghosts retain the ACTUAL sender dictionary. Neither source pending entries
-   nor raw network queues are changed. In particular kind is not a queue key. *)
-Inductive message : Type :=
-| Message : forall X, delivery_kind -> occurrence -> role -> role ->
-    X -> Show X -> message.
-
-Definition pending_of (m : message) : pending :=
-  match m with Message X k o s d x _ => Pending X k o s d x end.
-Definition message_key (m : message) : key :=
-  match m with Message _ _ o s d _ _ => (s,d,session_at o
-    Choreography.Network.Root) end.
-Definition message_wire (m : message) : wire :=
-  match m with Message X _ _ _ _ x sh => @show X sh x end.
 Definition message_path (m : message) : occurrence :=
   match m with Message _ _ o _ _ _ _ => o end.
-
-Fixpoint at_key (k : key) (gs : list message) : list wire :=
-  match gs with
-  | [] => []
-  | g :: gs' =>
-      if key_eq_dec (message_key g) k
-      then message_wire g :: at_key k gs' else at_key k gs'
-  end.
-
-Definition represents (ps : list pending) (q : queues)
-    (gs : list message) : Prop :=
-  map pending_of gs = ps /\ forall k, q k = at_key k gs.
 
 Lemma at_key_app k xs ys :
   at_key k (xs ++ ys) = at_key k xs ++ at_key k ys.
@@ -98,10 +75,6 @@ Corollary represents_send X o s d (x : X) sh ps q gs :
     (enqueue q (s,d,session_at o Choreography.Network.Root) (@show X sh x))
     (gs ++ [Message X DataDelivery o s d x sh]).
 Proof. apply represents_snoc. Qed.
-
-Definition announcement_messages X o owner (x : X) sh rs :=
-  map (fun peer => Message X ChoiceDelivery o owner peer x sh)
-    (filter (fun peer => if role_eq_dec peer owner then false else true) rs).
 
 Lemma announcement_pending X o owner (x : X) sh rs :
   map pending_of (announcement_messages X o owner x sh rs) =

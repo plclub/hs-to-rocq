@@ -1,3 +1,4 @@
+From ParkourTheories Require Import Projection.FIFO.RepresentationFacts.
 From Stdlib Require Import Lists.List.
 From ParkourTheories Require Import Projection.FIFO.Heads.PredecessorCriterion
   Projection.CommunicationTree.PredecessorCoverage

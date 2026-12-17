@@ -123,6 +123,11 @@ Key lemmas: `bin_Desc0` (combine Desc0), `Desc_outside` (f=None outside range), 
 
 ## Test Structure
 
+For Parkour's semantic definitions and six public propositions, start with
+[the formal specification](examples/parkour/README.md#reviewing-the-formal-specification).
+Use `make -C examples/parkour check-spec` to compile `spec/` in isolation.
+Keep proof-only definitions and lemmas in `theories/` and independent acceptance
+contracts in `tests/`.
 For Parkour imports, the local-notation check, `_CoqProject` builds, source
 pinning, edit policy, origin checks, or local-effect semantics, follow the
 [Parkour build and checks](examples/parkour/README.md). `make -C examples/parkour`

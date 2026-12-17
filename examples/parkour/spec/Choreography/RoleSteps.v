@@ -1,7 +1,7 @@
 From Stdlib Require Import Lists.List.
 From Stdlib Require NArith.BinNat.
 From ITree Require Import ITree.
-Require Import Parkour.Symbol Parkour.Codec Control.Monad.Tree.
+Require Import Parkour.Symbol Control.Monad.Tree.
 From ParkourTheories Require Import Semantics.LocalEffects
   Choreography.PendingDeliveries Choreography.Occurrences.
 Require Choreography.Choreo2.
@@ -15,10 +15,6 @@ Definition off_at {X l p} (h : l <> p) : At X l p :=
   | Disproved dpf => Mk_At (fun pf => GHC.Base.absurd (dpf pf))
   end.
 
-Lemma off_at_decide {X l p} (h : l <> p) dpf :
-  @Parkour.Symbol.decide l p MkSSymbol MkSSymbol = Disproved dpf ->
-  @off_at X l p h = Mk_At (fun pf => GHC.Base.absurd (dpf pf)).
-Proof. intros H. unfold off_at. rewrite H. reflexivity. Qed.
 Definition here_at {X p} (x : X) : At X p p := Mk_At (fun _ => x).
 Definition owner_unwrap (p : Symbol) : Unwrap p p :=
   fun X v => unAt v eq_refl.
@@ -147,151 +143,3 @@ Arguments Returned {M E p X} _.
 Arguments Local {M E p X} _ _.
 Arguments Seq {M E p X Y} _ _ _.
 Arguments Fork {M E p X Y} _ _.
-
-(* A structural receive barrier. It inspects actual prefix syntax and never
-   invokes its continuation, so ignoring an argument cannot erase a receive. *)
-Fixpoint waiting_code {M p X} (t : Choreography.Choreo2.Choreo M p X) : Prop :=
-  match t with
-  | Perf e =>
-      match e with
-      | @Choreography.Choreo2.Comm _ _ _ l d _ _ _ _ _ _ _ =>
-          l <> p /\ d = p
-      | _ => False
-      end
-  | Bind t _ => waiting_code t
-  | _ => False
-  end.
-
-Fixpoint waiting_cursor {M E p X} (t : @cursor M E p X) : Prop :=
-  match t with
-  | Code _ c => waiting_code c
-  | Seq _ t _ => waiting_cursor t
-  | _ => False
-  end.
-
-Lemma silent_waiting {M E Store} (model : local_model M E Symbol Store)
-    p X (t u : @cursor M E p X) :
-  silent model X t u -> waiting_cursor t -> waiting_cursor u.
-Proof.
-  intros H. induction H; cbn in *; intuition congruence.
-Qed.
-
-Lemma empty_queue_barrier {M E Store} (model : local_model M E Symbol Store)
-    roles p X (t t' : @cursor M E p X) s q a s' q' :
-  role_step model roles X t s q a t' s' q' ->
-  q = [] -> waiting_cursor t -> False.
-Proof.
-  intros H. induction H; intros Hq Hw; cbn in Hw; try contradiction.
-  - destruct Hw as [H _]. exact (H eq_refl).
-  - subst q. inversion H.
-  - eapply IHrole_step; eassumption.
-  - eapply IHrole_step; [exact Hq |].
-    eapply silent_waiting; eassumption.
-Qed.
-
-Definition action_occurrence {E Store} (a : @source_action E Store) : occurrence
-  :=
-  match a with
-  | LocalAction o _ | SendAction _ o _ _ _ | ReceiveAction _ o _ _ _
-  | AnnounceAction _ o _ _ | HearAction _ o _ _ _ => o
-  end.
-
-Definition acting_role {E Store} (a : @source_action E Store) : Symbol :=
-  match a with
-  | LocalAction _ (LocalEvent p _ _ _ _) => p
-  | SendAction _ _ p _ _ | ReceiveAction _ _ _ p _
-  | AnnounceAction _ _ p _ | HearAction _ _ _ p _ => p
-  end.
-
-Lemma role_step_actor {M E Store} (model : local_model M E Symbol Store)
-    roles p X (t t' : @cursor M E p X) s q a s' q' :
-  role_step model roles X t s q a t' s' q' -> acting_role a = p.
-Proof.
-  induction 1; try reflexivity; try assumption.
-  destruct H. reflexivity.
-Qed.
-
-Fixpoint waiting_at_code {M p X} (path : occurrence)
-    (t : Choreography.Choreo2.Choreo M p X) (o : occurrence) : Prop :=
-  match t with
-  | Perf e =>
-      match e with
-      | @Choreography.Choreo2.Comm _ _ _ l d _ _ _ _ _ _ _ =>
-          l <> p /\ d = p /\ path = o
-      | _ => False
-      end
-  | Bind t _ => waiting_at_code (child path BindPrefix) t o
-  | _ => False
-  end.
-
-Fixpoint waiting_at_cursor {M E p X} (t : @cursor M E p X)
-    (o : occurrence) : Prop :=
-  match t with
-  | Code path c => waiting_at_code path c o
-  | Seq _ t _ => waiting_at_cursor t o
-  | _ => False
-  end.
-
-Lemma silent_waiting_at {M E Store} (model : local_model M E Symbol Store)
-    p X (t u : @cursor M E p X) :
-  silent model X t u ->
-  forall o, waiting_at_cursor t o -> waiting_at_cursor u o.
-Proof.
-  intros H. induction H; intros pos Hw; cbn in *;
-    first [solve [intuition congruence] | eauto].
-Qed.
-
-Lemma waiting_action_at {M E Store} (model : local_model M E Symbol Store)
-    roles p X (t t' : @cursor M E p X) s q a s' q' :
-  role_step model roles X t s q a t' s' q' ->
-  forall o, waiting_at_cursor t o -> action_occurrence a = o.
-Proof.
-  intros H. induction H; intros pos Hw; cbn in Hw; try contradiction.
-  - destruct Hw as [H _]. exfalso. exact (H eq_refl).
-  - exact (proj2 (proj2 Hw)).
-  - apply IHrole_step. exact Hw.
-  - apply IHrole_step. eapply silent_waiting_at; eassumption.
-Qed.
-
-Section Composition.
-Context {M E : Type -> Type} {Store : Type}.
-Variable model : local_model M E Symbol Store.
-Variable roles : list Symbol.
-
-Lemma source_seq_returns p X Y o (t : @cursor M E p X)
-    (k : X -> Choreo M p Y) x y :
-  returns model t x ->
-  returns model (Code (child o BindBody) (k x)) y ->
-  returns model (Seq o t k) y.
-Proof.
-  intros H. induction H; intros Hk.
-  - eapply ReturnsSilent; [apply SSeq | exact Hk].
-  - eapply ReturnsSilent; [apply SSeqUnder; exact H |].
-    exact (IHreturns Hk).
-Qed.
-
-Lemma source_fork_returns p X Y (f : @cursor M E p (X -> Y)) t g x :
-  returns model f g ->
-  returns model t x ->
-  returns model (Fork f t) (g x).
-Proof.
-  intros Hf. induction Hf; intros Ht.
-  - induction Ht.
-    + eapply ReturnsSilent; [apply SJoin | apply Returns].
-    + eapply ReturnsSilent; [apply SForkRight; exact H | exact IHHt].
-  - eapply ReturnsSilent; [apply SForkLeft; exact H | exact (IHHf Ht)].
-Qed.
-
-Lemma source_seq_step p X Y o (t : @cursor M E p X)
-    (k : X -> Choreo M p Y) x s sq a t' s' sq' :
-  returns model t x ->
-  role_step model roles Y (Code (child o BindBody) (k x))
-    s sq a t' s' sq' ->
-  role_step model roles Y (Seq o t k) s sq a t' s' sq'.
-Proof.
-  intros H. induction H; intro Hk.
-  - eapply RSilent; [apply SSeq | exact Hk].
-  - eapply RSilent; [apply SSeqUnder; exact H | exact (IHreturns Hk)].
-Qed.
-
-End Composition.

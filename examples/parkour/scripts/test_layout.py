@@ -2,10 +2,22 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from check_layout import project_violations, violations
+from check_layout import library_violations, project_violations, violations
 
 
 class TheoryLayoutTest(unittest.TestCase):
+    def test_proof_cannot_shadow_specification(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for project in ("spec", "theories"):
+                directory = root / project
+                (directory / "Core").mkdir(parents=True)
+                (directory / "Core/Runs.v").touch()
+                (directory / "_CoqProject").write_text("-Q . ParkourTheories\nCore/Runs.v\n")
+            self.assertEqual(library_violations(root), [
+                f"{root}/theories/Core/Runs.v: same logical module as {root}/spec/Core/Runs.v"
+            ])
+
     def test_project_covers_each_source_exactly_once(self) -> None:
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

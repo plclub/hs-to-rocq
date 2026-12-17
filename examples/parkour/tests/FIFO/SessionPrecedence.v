@@ -1,3 +1,5 @@
+From ParkourTheories Require Import Choreography.Channels
+  Projection.SessionFacts.
 From Stdlib Require Import Lists.List Sorting.Sorted.
 From ParkourTheories Require Import Choreography.Occurrences
   Choreography.Precedence Projection.SessionPaths.

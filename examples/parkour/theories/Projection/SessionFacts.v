@@ -1,20 +1,9 @@
 From Stdlib Require Import Lists.List Sorting.Sorted Arith.PeanoNat.
-From ParkourTheories.Choreography Require Import Occurrences Precedence.
+From ParkourTheories.Choreography Require Import Occurrences Precedence
+  Channels.
+From ParkourTheories.Projection Require Import SessionPaths.
 Require Import Choreography.Network.
 Import ListNotations.
-
-(* Only App extends the generated structural session. Bind and Cond retain
-   their incoming session. This is a calculation on source positions, not
-   an endpoint projector or a replacement for generated epp. *)
-Fixpoint session_at (o : occurrence) (sid : SessionId) : SessionId :=
-  match o with
-  | [] => sid
-  | AppFunction :: rest =>
-      session_at rest (Nest (Data.Either.Left tt) sid)
-  | AppArgument :: rest =>
-      session_at rest (Nest (Data.Either.Right tt) sid)
-  | _ :: rest => session_at rest sid
-  end.
 
 Lemma session_at_app p q sid :
   session_at (p ++ q) sid = session_at q (session_at p sid).

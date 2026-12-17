@@ -10,97 +10,97 @@ exercises the opposite ordering on the same FIFO.
 With the dependencies below installed, run these commands from the repository root:
 
 ```sh
-make -C examples/parkour        # Translate the library and compile its theories
-make -C examples/parkour check  # Run the tests and audit theorem assumptions
+make -C examples/parkour check-spec  # Compile the specification in isolation
+make -C examples/parkour             # Compile the specification and proofs
+make -C examples/parkour check       # Run the tests and audit theorem assumptions
 ```
 
 `make check` works from clean outputs. It rebuilds the library with edit and
 origin checks before compiling the fixtures and querying the resulting proofs.
 
-### Theory source layout and `_CoqProject` workflow
+## Reviewing the formal specification
 
-[`theories/_CoqProject`](theories/_CoqProject) maps the 83 modules under
-[`theories/`](theories/) to the `ParkourTheories` logical root, and
-[`tests/_CoqProject`](tests/_CoqProject) maps the 51 positive fixtures and
-contracts under [`tests/`](tests/) to `ParkourTheories.Tests` while importing
-`ParkourTheories` from `../theories`. Both project files pass
-`-arg -q -arg -w -arg +all` and map the Rocq 9 base, generated `transformers`
-modules, manual support models, and translated HasChor library with `-Q`.
-They do not map switch packages with `-Q`: `rocq` loads `ExtLib`, `Paco`, and
-`ITree` from the active opam switch.
+Start with the six propositions in [`spec/`](spec/). Each is a transparent
+`Definition ... : Prop`. The [public theorems](#checking-deadlock-freedom)
+in `theories/` prove these propositions by name.
 
-The 83 `.v` sources under [`theories/`](theories/) are organized by domain:
+- [`Projection/Contracts.v`](spec/Projection/Contracts.v) states run
+  correspondence, readiness at a matched pair, preservation of deadlock
+  freedom, and reflection of network deadlocks back to the source.
+- [`Protocols/ClientContracts.v`](spec/Protocols/ClientContracts.v) fixes the
+  four roles of `Main.quorumVoting` and states its well-formedness and
+  conditional deadlock freedom. The latter requires source deadlock freedom
+  because local STM actions can block.
 
-- [`Semantics/`](theories/Semantics/): local ITree effects (`LocalEffects`),
-  decidable role equality (`Roles`), abstract finite runs and readiness
-  (`Runs`), and shared role stores (`SharedState`).
-- [`Choreography/`](theories/Choreography/): occurrences (`Occurrences`),
-  typed pending deliveries (`PendingDeliveries`), structural precedence
-  (`Precedence`), receive sites (`ReceiveSites`), per-role steps (`RoleSteps`),
-  choreography execution (`Execution`), silent/live observations
-  (`Observations`), well-formedness (`WellFormedness`), cursor histories,
-  labelled steps, log decomposition, and replay archives
-  ([`Histories/`](theories/Choreography/Histories/): `CursorHistories`,
-  `LabelledSteps`, `LogDecomposition`, `PureBindDescent`, `RoleChronology`,
-  `SyntaxDecomposition`, `TransitionArchive`), and cut-family results
-  ([`Results/`](theories/Choreography/Results/): `CutFamilySoundness`,
-  `FiniteSelection`, `OperandObservations`, `SilentReturns`).
-- [`Network/`](theories/Network/): wire mailboxes (`Mailboxes`), endpoint
-  control trees (`Endpoints`), network execution (`Execution`), enabledness
-  (`Enabledness`), step inversion (`StepInversion`), and roster scheduling
-  (`Scheduling`).
-- [`Projection/`](theories/Projection/): the endpoint runner (`EndpointRunner`),
-  constructor unfolding equations (`ConstructorEquations`), session-ID paths
-  (`SessionPaths`), run correspondence (`RunCorrespondence`), readiness and
-  deadlock-freedom preservation (`Progress`), [`Matching/`](theories/Projection/Matching/),
-  [`FIFO/`](theories/Projection/FIFO/) (and [`FIFO/Heads/`](theories/Projection/FIFO/Heads/)),
-  [`Occurrences/`](theories/Projection/Occurrences/),
-  [`Payloads/`](theories/Projection/Payloads/),
-  [`CommunicationTree/`](theories/Projection/CommunicationTree/), and
-  [`RoleLogs/`](theories/Projection/RoleLogs/) (`ArchiveOrder`,
-  `ChoiceExecution`, `OccurrenceScope`, `PrimitiveObservations`, and
-  [`RoleLogs/Families/`](theories/Projection/RoleLogs/Families/)).
-- [`Protocols/`](theories/Protocols/): well-formedness and deadlock freedom for
-  `Main.quorumVoting` (`QuorumVoting`).
+The other 16 modules in `spec/` define what the propositions mean:
 
-The 51 positive fixtures under [`tests/`](tests/) mirror these domains under
-`ParkourTheories.Tests` ([`Choreography/`](tests/Choreography/),
-[`FIFO/`](tests/FIFO/), [`Network/`](tests/Network/),
-[`Projection/`](tests/Projection/), [`Protocols/`](tests/Protocols/),
-[`Semantics/`](tests/Semantics/), and [`Translation/`](tests/Translation/)).
-Modules import library theories and test contracts with `From ParkourTheories`
-headers:
+1. [Readiness](spec/Semantics/Runs.v) means a state is final or can take a
+   step. Both machines interpret [local effects](spec/Semantics/LocalEffects.v)
+   against the same [shared state](spec/Semantics/SharedState.v).
+2. [Well-formedness](spec/Choreography/WellFormedness.v) constrains the source
+   programs. [Source execution](spec/Choreography/Execution.v) schedules
+   [role steps](spec/Choreography/RoleSteps.v). A receive selects a
+   [pending delivery](spec/Choreography/PendingDeliveries.v) by its
+   [occurrence](spec/Choreography/Occurrences.v).
+3. The [runner](spec/Projection/EndpointRunner.v) invokes the generated
+   `epp`. [Network execution](spec/Network/Execution.v) schedules
+   [endpoint steps](spec/Network/Endpoints.v) over
+   [FIFO mailboxes](spec/Network/Mailboxes.v). The `Proof ... Defined` blocks
+   in `Mailboxes.v` compute equality decisions used by queue updates.
+4. [`matches`](spec/Projection/Matching/PrefixRelation.v) relates the two
+   histories step by step. It uses
+   [cursor alignment](spec/Projection/Matching/CursorAlignment.v)
+   and a [message representation](spec/Projection/FIFO/MessageRepresentation.v)
+   that connects typed deliveries to wire queues via
+   [session paths](spec/Projection/SessionPaths.v).
+
+`check-spec` verifies the frozen specification, builds the generated libraries,
+and compiles just these 18 modules. Its [Rocq project](spec/_CoqProject) has
+no load path for proofs or fixtures. `check` also compiles
+[`Specification.v`](tests/Projection/Specification.v), which uses `eq_refl`
+to check all six propositions against the independent acceptance contracts
+without importing the theorem proofs.
+
+## Source layout and `_CoqProject` workflow
+
+The build compiles [`spec/`](spec/_CoqProject) first, then
+[`theories/`](theories/_CoqProject) for proofs, invariants, and helper
+definitions. Both use the logical root `ParkourTheories`, so the 16 semantic
+modules keep their qualified names. The quorum role list now lives in
+`Protocols.ClientContracts.quorum_roles`. [`tests/`](tests/_CoqProject)
+imports both trees and uses `ParkourTheories.Tests` for its own modules.
+For example:
 
 ```coq
-From ParkourTheories Require Import Semantics.LocalEffects Semantics.SharedState
-  Projection.Matching.PrefixRelation Network.Scheduling.
+From ParkourTheories Require Projection.Contracts Protocols.ClientContracts.
 From ParkourTheories Require Projection.RunCorrespondence Projection.Progress
   Protocols.QuorumVoting.
 From ParkourTheories Require Tests.Projection.RunCorrespondenceTypes
   Tests.Protocols.QuorumProgress.
 ```
 
-The default build compiles `theories/` in place through `rocq makefile`;
-`make check` also compiles `tests/`. For a standalone `_CoqProject` build
-or editor session, `deps` prepares the generated libraries and support models.
-From the repository root, build the theories first, then the fixtures if
-needed:
+All three projects pass `-arg -q -arg -w -arg +all` and map the Rocq 9 base,
+generated `transformers` modules, manual support models, and translated HasChor
+library with `-Q`. Rocq loads `ExtLib`, `Paco`, and `ITree` from the active
+opam switch. For an incremental build or editor session, run `deps` once
+to prepare the generated libraries, then build the projects in order:
 
 ```sh
 make -C examples/parkour deps
+make -j2 -C examples/parkour/spec
 make -j2 -C examples/parkour/theories
 cd examples/parkour/tests && rocq makefile -f _CoqProject -o Makefile.coq && make -f Makefile.coq
 ```
 
 Run `make -C examples/parkour check-layout` ([`scripts/check_layout.py`](scripts/check_layout.py))
-from the repository root to check `theories/`. Each directory may hold up to 10
-`.v` files, no two `.v` filenames in the same directory may share their first
-four characters, and each `.v` file may contain up to 1,000 physical lines
+from the repository root to check `spec/` and `theories/`. Each directory may
+hold up to 10 `.v` files. No two `.v` filenames in the same directory may share
+their first four characters. Each `.v` file may contain up to 1,000 physical lines
 (including comments and blank lines) with up to 80 characters per line
 excluding the newline. Compiler outputs do not count. The check also verifies
-that [`theories/_CoqProject`](theories/_CoqProject) declares
-`-Q . ParkourTheories`, lists every `.v` source under `theories/` exactly once,
-and uses capitalized Rocq identifiers for all directory and module names.
+that each `_CoqProject` declares `-Q . ParkourTheories`, lists each of its
+`.v` sources exactly once, and uses capitalized Rocq identifiers for directory
+and module names. The two trees cannot define the same logical module.
 
 Use the original Rocq names in Parkour sources: import the particular names
 you need (for example, `Import Choreography.Choreo2 (At, Choreo).`) or write
@@ -113,6 +113,10 @@ line. The check needs only Python and runs as part of `check-layout`.
 [`scripts/frozen_inputs.py`](scripts/frozen_inputs.py) checks the independent
 contracts against pinned manifests and maps their source digests to current
 modules through [`tests/namespace-migration.tsv`](tests/namespace-migration.tsv).
+The split from `16ce128e` preserved the semantic declarations and the bodies
+of all six propositions. Nine frozen fixtures gained imports only. The mapping
+pins the specification and the five auxiliary definition files that came from
+previously frozen modules, so proof scripts in `theories/` can evolve independently.
 The [control manifest](tests/slice1.sha256) pins the deadlock-freedom spec at
 SHA-256 `688b31eb14f43ccf3b557a3d86aee532eb4aaf2e4e6ce9497c15fc422c326327`.
 The [network cases](tests/DEADLOCK-NETWORK-FREEZE.md) and
@@ -226,13 +230,14 @@ local semantics gate on its own with either supported compiler.
 [`scripts/itree_pins.py`](scripts/itree_pins.py) verifies the active switch
 against [`parkour-deps.opam`](parkour-deps.opam).
 Each run checks the [frozen local resumption contracts](tests/DEADLOCK-LOCAL-FREEZE.md),
-compiles [`theories/Semantics/LocalEffects.v`](theories/Semantics/LocalEffects.v)
+compiles [`LocalEffects.v`](spec/Semantics/LocalEffects.v),
+[`LocalEffectFacts.v`](theories/Semantics/LocalEffectFacts.v),
 and the four local test modules in [`tests/Semantics/`](tests/Semantics/) under
 their canonical `ParkourTheories` / `ParkourTheories.Tests` roots, and checks
 all 20 named assumption reports. Focused compiler and assumption logs are under
 `build/deadlock-local/`.
 
-`check-required` (and thus `check`) compiles `theories/` and `tests/` through
+`check-required` (and thus `check`) compiles `spec/`, `theories/`, and `tests/` through
 their `_CoqProject` files and runs the same frozen local contract and 20-export
 assumption checks under `build/run/local/`. `check-edits` does not require the
 Rocq switch packages.
@@ -317,9 +322,9 @@ reports are under `build/run/semantics/` and `build/run/final/`.
 
 For clean outputs while another process uses the generated libraries, pass
 `SCRATCH=1` to the build or check target. Each run prints its fresh directory
-under `build/`. `make -C examples/parkour SCRATCH=1` builds `lib/`, `build/run/`
-and `theories/` there; `make -C examples/parkour check SCRATCH=1` also builds
-`tests/` and writes the assumption reports.
+under `build/`. `make -C examples/parkour check-spec SCRATCH=1` builds `lib/`,
+`build/run/`, and `spec/` there. The default build adds `theories/`, and
+`check` also builds `tests/` and writes the assumption reports.
 
 ## Checking the translation
 
@@ -352,10 +357,10 @@ then checks that the translator refuses to credit it as a source definition.
 Another control typechecks an alias to an axiom and checks that the assumptions
 test rejects it.
 
-Both build targets verify the pinned source bytes, regenerate the HasChor
-modules in an empty `lib/`, and compile the support models and `transformers`
-dependencies on separate load paths under `build/run/`. Edit external models
-in [`manual/Parkour/`](manual/Parkour/).
+The default build, `deps`, `check-spec`, and `check` verify the pinned source
+bytes, regenerate the HasChor modules in an empty `lib/`, and compile the
+support models and `transformers` dependencies on separate load paths under
+`build/run/`. Edit external models in [`manual/Parkour/`](manual/Parkour/).
 
 `check-edits` audits the exact translator arguments used by `check-required`.
 [`scripts/CheckEdits.hs`](scripts/CheckEdits.hs) parses each input before
@@ -363,5 +368,8 @@ merging edits and checks the SHA-256 of the shared base edits. The translator's
 `--require-origin` option checks the source and emitted names listed in
 [`required.tsv`](required.tsv) during checked translation.
 
-`make clean` removes the compiled theories and fixtures, their generated
-Makefiles, and the `lib/` and `build/` directories.
+`make clean` removes the compiled specification, proofs and fixtures, their
+generated Makefiles, and the `lib/` and `build/` directories. Run
+`make -C examples/parkour clean-theories` before an incremental build if the
+checkout still has compiled modules from the old layout. The top-level build
+cleans each project automatically.

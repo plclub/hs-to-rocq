@@ -2,14 +2,16 @@
 
 Section 2 of the [specification](../DEADLOCK-FREEDOM-SPEC.md) identifies a
 source receive by its occurrence in the choreography. The `RReceive` and
-`RHear` rules in [`RoleSteps.v`](../theories/Choreography/RoleSteps.v) use
-`take_at_occurrence`: they remove the typed packet at that occurrence and may
+`RHear` rules in [`RoleSteps.v`](../spec/Choreography/RoleSteps.v) use
+[`take_at_occurrence`](../spec/Choreography/PendingDeliveries.v):
+they remove the typed packet at that occurrence and may
 pass packets for other occurrences. They consult neither the projection nor
 the network queues.
 
-[`PendingDeliveries.v`](../theories/Choreography/PendingDeliveries.v) also
+[`Channels.v`](../theories/Choreography/Channels.v)
 defines `take_first_on_source_channel`, a stronger relation.
-`take_pending_at` proves that every removal allowed by this relation is an
+[The lemma `take_pending_at`](../theories/Choreography/DeliveryFacts.v)
+proves that every removal allowed by this relation is an
 occurrence removal; `take_at_split` identifies the removed packet and leaves
 the surrounding entries intact. A rejection by the stronger relation alone
 does not establish that the source is blocked.

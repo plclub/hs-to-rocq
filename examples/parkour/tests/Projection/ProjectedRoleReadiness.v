@@ -1,3 +1,5 @@
+From ParkourTheories Require Import Choreography.Channels
+  Network.Possible Network.MailboxFacts.
 From Stdlib Require Import Lists.List.
 From ITree Require Import ITree.
 From ParkourTheories Require Import Semantics.LocalEffects

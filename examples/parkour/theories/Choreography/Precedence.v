@@ -1,3 +1,4 @@
+From ParkourTheories Require Import Choreography.Channels.
 From Stdlib Require Import Lists.List.
 From ParkourTheories.Choreography Require Import Occurrences.
 Import ListNotations.

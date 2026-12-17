@@ -1,7 +1,7 @@
 # Local-effect contracts
 
 Source `Locally` and target `Exec` use the same
-[`local_model`](../theories/Semantics/LocalEffects.v). Each branch receives the
+[`local_model`](../spec/Semantics/LocalEffects.v). Each branch receives the
 current shared store. The local tests exercise this model independently of the
 generated choreography and network.
 
@@ -29,7 +29,8 @@ opam exec --switch="$switch" --set-switch -- make -C examples/parkour check-dead
 The [checker](../scripts/check-deadlock-local.py) verifies
 [`deadlock-local-v1.sha256`](deadlock-local-v1.sha256) and
 [`deadlock-local-exact.sha256`](deadlock-local-exact.sha256) through the
-[namespace mapping](namespace-migration.tsv), then compiles the five modules.
+[namespace mapping](namespace-migration.tsv), then compiles the local model,
+its [lemmas](../theories/Semantics/LocalEffectFacts.v), and the four fixtures.
 Each of the 20 exports must independently report `Closed under the global
 context`. The standalone command writes its evidence under `build/deadlock-local/`;
 `check-required` uses the already compiled project and writes the same audits

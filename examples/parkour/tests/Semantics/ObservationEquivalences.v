@@ -1,3 +1,4 @@
+From ParkourTheories Require Import Semantics.LocalEffectFacts.
 From ITree Require Import ITree.
 From ParkourTheories Require Import Semantics.LocalEffects
   Tests.Semantics.LocalEffectContracts Tests.Semantics.LocalEffectWitnesses

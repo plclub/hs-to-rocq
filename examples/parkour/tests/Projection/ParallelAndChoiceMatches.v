@@ -1,3 +1,5 @@
+From ParkourTheories Require Import Projection.FIFO.RepresentationFacts
+  Projection.Matching.AlignmentFacts Projection.Matching.PrefixFacts.
 From Stdlib Require Import Lists.List.
 From ITree Require ITree.
 From ParkourTheories Require Import Semantics.LocalEffects Network.Mailboxes

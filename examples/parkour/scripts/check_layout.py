@@ -56,9 +56,23 @@ def project_violations(directory: Path) -> list[str]:
     return errors
 
 
+def library_violations(root: Path) -> list[str]:
+    spec, proofs = root / "spec", root / "theories"
+    errors = []
+    for directory in (spec, proofs):
+        errors.extend(violations(directory))
+        errors.extend(project_violations(directory))
+    # Both directories map to ParkourTheories. A duplicate would shadow a
+    # specification module when we load its proof.
+    for source in sorted(spec.rglob("*.v")):
+        other = proofs / source.relative_to(spec)
+        if other.exists():
+            errors.append(f"{other}: same logical module as {source}")
+    return errors
+
+
 if __name__ == "__main__":
-    source = Path(__file__).resolve().parents[1] / "theories"
-    errors = violations(source) + project_violations(source)
+    errors = library_violations(Path(__file__).resolve().parents[1])
     for message in errors:
         print(message, file=sys.stderr)
     sys.exit(bool(errors))

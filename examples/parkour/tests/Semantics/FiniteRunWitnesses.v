@@ -1,3 +1,4 @@
+From ParkourTheories Require Import Semantics.RunFacts.
 From ParkourTheories Require Import Semantics.Runs
   Tests.Semantics.FiniteRunContracts.
 

@@ -1,3 +1,5 @@
+From ParkourTheories Require Import Choreography.Channels
+  Projection.FIFO.RepresentationFacts.
 From Stdlib Require Import Lists.List.
 From Stdlib Require Strings.String NArith.BinNat.
 Import String.

@@ -48,7 +48,8 @@ are closed under the global context:
 opam exec --switch="$switch" --set-switch -- make -C examples/parkour check-deadlock-local
 ```
 
-This gate compiles [`theories/Semantics/LocalEffects.v`](theories/Semantics/LocalEffects.v)
+This gate compiles [`LocalEffects.v`](spec/Semantics/LocalEffects.v),
+[`LocalEffectFacts.v`](theories/Semantics/LocalEffectFacts.v),
 and the four modules under [`tests/Semantics/`](tests/Semantics/)
 (`LocalEffectContracts.v`, `LocalEffectWitnesses.v`, `ExactObservations.v`, and
 `ObservationEquivalences.v`), where `LocalEffectWitnesses.finite_action` and

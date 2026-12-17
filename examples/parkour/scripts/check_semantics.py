@@ -87,7 +87,7 @@ CLOSED = {
         role_consumes role_history_chronology code_history_chronology history_scoped""",
     "ParkourTheories.Choreography.Observations": """silent_result silent_live source_returns_result result_source_returns cursor_result_exact
         source_step_live live_source_step cursor_live_exact silent_returns_iff silent_actions_iff""",
-    "ParkourTheories.Projection.Matching.CursorAlignment": "initial_alignment aligned_returns network_action_reflects",
+    "ParkourTheories.Projection.Matching.AlignmentFacts": "initial_alignment aligned_returns network_action_reflects",
     "ParkourTheories.Projection.Matching.RoleReadiness": """aligned_result source_return_is_network_return empty_delivery_available
         aligned_live source_action_is_network_enabled source_action_exposes_network_action aligned_role_ready
         generated_source_action_exposes_network_action""",
@@ -110,16 +110,16 @@ CLOSED = {
     "ParkourTheories.Projection.ConstructorEquations": """runner_pure runner_bind runner_app runner_locally_owner
         runner_locally_other runner_comm_self runner_comm_sender runner_comm_receiver runner_comm_other
         runner_cond_owner runner_cond_peer runner_par runner_root""",
-    "ParkourTheories.Semantics.LocalEffects": "terminal_view_unique local_return_unique local_return_no_event",
+    "ParkourTheories.Semantics.LocalEffectFacts": "terminal_view_unique local_return_unique local_return_no_event",
     "ParkourTheories.Network.Enabledness": """returns_result return_result_unique return_unique return_no_possible return_no_action
         possible_step endpoint_witness network_enabled_exact""",
     "ParkourTheories.Tests.Network.EnablednessWitnesses": "role_enabled_exact network_exact unique_value returned_is_silent",
     "ParkourTheories.Network.StepInversion": "view_of_step step_of_view",
-    "ParkourTheories.Projection.Matching.PrefixRelation": """initial_matches unequal_lengths_do_not_match delivery_empty_impossible
+    "ParkourTheories.Projection.Matching.PrefixFacts": """initial_matches unequal_lengths_do_not_match delivery_empty_impossible
         delivery_fifo prefix_state prefix_action_order prefix_source_run prefix_network_run terminal_queues""",
     "ParkourTheories.Tests.Projection.PrefixRelationContracts": """actual_interface literal_initial inserted_target_event_rejected
         concrete_delivery no_fabricated_delivery opposite_kind_cannot_jump app_branch_cannot_alias""",
-    "ParkourTheories.Projection.FIFO.MessageRepresentation": """represents_empty represents_frame represents_snoc represents_send
+    "ParkourTheories.Projection.FIFO.RepresentationFacts": """represents_empty represents_frame represents_snoc represents_send
         announcement_pending represents_announcement announcement_owner_queue announcement_other_keys
         send_other_key represents_consume consume_other_key same_channel_key frontier_from_history
         take_pending_split source_take_exact_head source_take_different_keys network_receive_at_occurrence""",
@@ -129,30 +129,29 @@ CLOSED = {
         source_can_skip_same_key_opposite_kind same_key_skip_has_no_wire_frontier different_app_key_skip
         literal_announcement_owner_excluded literal_atomic_announcement literal_exact_first_consume
         literal_matching_decode other_key_framed actual_sender_codec""",
-    "ParkourTheories.Semantics.Runs": """run_nil run_snoc_iff run_singleton run_append run_append_iff run_cons_iff
+    "ParkourTheories.Semantics.RunFacts": """run_nil run_snoc_iff run_singleton run_append run_append_iff run_cons_iff
         stuck_iff_not_ready deadlock_free_implies_ready deadlock_free_after_run deadlock_free_excludes_stuck ready_stuck_reflection""",
     "ParkourTheories.Tests.Semantics.FiniteRunWitnesses": "ready_exact stuck_exact DF_exact run_empty_exact run_extension_exact run_composition_exact",
     "ParkourTheories.Tests.Semantics.StoreUpdateWitnesses": "shared_model_exact",
-    "ParkourTheories.Choreography.PendingDeliveries": "take_pending_at take_at_split",
-    "ParkourTheories.Choreography.RoleSteps": """off_at_decide silent_waiting empty_queue_barrier
+    "ParkourTheories.Choreography.DeliveryFacts": "take_pending_at take_at_split",
+    "ParkourTheories.Choreography.RoleStepFacts": """off_at_decide silent_waiting empty_queue_barrier
         role_step_actor silent_waiting_at waiting_action_at""",
     "ParkourTheories.Tests.Choreography.AsynchronousSteps": """fifo independent_action parallel_action sends receive_blocks forward_blocks
         self_other one_role_announcement multi_role_announcement separate_hear occurrence_exact
         old_take_inclusion delayed_run discrepancy_run delayed_second_negative delayed_first_positive
         discrepancy_receive discrepancy_old_rejects discrepancy_not_wf delayed_wf""",
     "ParkourTheories.Choreography.Precedence": "source_before_irreflexive",
-    "ParkourTheories.Projection.SessionPaths": """session_at_child same_session_iff same_session_order
+    "ParkourTheories.Projection.SessionFacts": """session_at_child same_session_iff same_session_order
         same_session_sequence fifo_relative_order fifo_frontier_head scoped_fork_disjoint code_history_fork_disjoint""",
     "ParkourTheories.Tests.FIFO.SessionPrecedence": "reused_nested_app cond_bind_overlap choice_ancestor opposite_app_sessions",
-    "ParkourTheories.Choreography.WellFormedness": "structural_head structural_head_roles structural_wire",
+    "ParkourTheories.Choreography.StructuralFacts": "structural_head structural_head_roles structural_wire",
     "ParkourTheories.Tests.Choreography.StructuralWitnesses": """participants_distinct local_prefix_results opposed_bind_heads
         empty_bind_rejected bool_wire communicating_accepted located_accepted two_receivers_rejected
         absent_receiver_rejected wrong_codec_rejected self_accepted empty_complete_impossible
         empty_partial_related empty_partial_continuations_disagree empty_bind_partial_obligation_rejected
         other_constructors_accepted""",
-    "ParkourTheories.Network.Mailboxes": "replace_same replace_other enqueue_same",
-    "ParkourTheories.Network.Endpoints": "returns_shape step_possible",
-    "ParkourTheories.Network.Execution": "orphan_not_final nstep_possible",
+    "ParkourTheories.Network.MailboxFacts": "replace_same replace_other enqueue_same",
+    "ParkourTheories.Network.ExecutionFacts": "returns_shape step_possible orphan_not_final nstep_possible",
     "ParkourTheories.Tests.Network.SchedulingAndDelivery": """send_first receive_exact left_send right_send two_receive fifo
         pure_join pure_no_action shared_right shared_left both_sends wrong_session wrong_sender
         wrong_receiver bad_head announcement singleton_announcement orphan_stuck two_roles_ready
@@ -185,13 +184,15 @@ NESTED = {
 def mutants(output: Path, external: list[str], root: Path) -> None:
     # Give each mutant its own canonical roots. Only unchanged prerequisites
     # come from the successful build; neither positive step relation is visible.
-    inputs = ("theories/Network/Endpoints.v", "theories/Network/Execution.v", "tests/Network/CommunicationRules.v",
+    inputs = ("spec/Network/Endpoints.v", "spec/Network/Execution.v",
+              "theories/Network/Possible.v", "theories/Network/ExecutionFacts.v",
+              "tests/Network/CommunicationRules.v",
               "tests/Network/SharedStoreScheduling.v", "tests/Network/SilentEndpoints.v",
               "tests/Network/SchedulingAndDelivery.v")
     for side, premise in (("left", "    step p (A -> B) f q s a f' q' s' ->\n"),
                           ("right", "    step p A x q s a x' q' s' ->\n")):
         directory = output / ("no-" + side)
-        for obj in ("theories/Semantics/LocalEffects.vo", "theories/Network/Mailboxes.vo"):
+        for obj in ("spec/Semantics/LocalEffects.vo", "spec/Network/Mailboxes.vo", "theories/Network/MailboxFacts.vo"):
             (directory / obj).parent.mkdir(parents=True)
             shutil.copyfile(root / obj, directory / obj)
         for relative in inputs:
@@ -226,6 +227,9 @@ def dependencies(output: Path, loads: list[str]) -> None:
     pending = "ParkourTheories.Choreography.PendingDeliveries"
     occurrences = "ParkourTheories.Choreography.Occurrences"
     role_steps = "ParkourTheories.Choreography.RoleSteps"
+    channels = "ParkourTheories.Choreography.Channels"
+    waiting = "ParkourTheories.Choreography.Waiting"
+    possible = "ParkourTheories.Network.Possible"
     endpoints = "ParkourTheories.Network.Endpoints"
     mailboxes = "ParkourTheories.Network.Mailboxes"
     runs = "ParkourTheories.Semantics.Runs"
@@ -234,13 +238,15 @@ def dependencies(output: Path, loads: list[str]) -> None:
     messages = "ParkourTheories.Projection.FIFO.MessageRepresentation"
     progress = "ParkourTheories.Projection.Progress"
     correspondence = "ParkourTheories.Projection.RunCorrespondence"
+    contracts = "ParkourTheories.Projection.Contracts"
     epp = "Choreography.Choreo2.epp"
-    requires = f"Require {source} {wf} {pending} {role_steps} {network} {runs} Choreography.Choreo2.\n"
+    requires = (f"Require {source} {wf} {pending} {role_steps} {network} {runs} Choreography.Choreo2.\n"
+                f"Require {channels} {waiting}.\n")
     word = r"[A-Za-z_][A-Za-z_0-9']*"
     dotted = rf"\b{word}(?:\.{word})+\b"
     leaves = {name.rsplit(".", 1)[-1] for name in
               (source, role_steps, pending, occurrences, network, endpoints, mailboxes, wf, runs, local,
-               match, messages, progress, correspondence, "Choreography.Choreo2")}
+               channels, waiting, possible, match, messages, progress, correspondence, contracts, "Choreography.Choreo2")}
 
     def report_for(prefix: str, name: str, *, control: bool = False) -> str:
         path = output / (("Control_" if control else "Deps_") + name.replace(".", "_") + ".v")
@@ -270,20 +276,20 @@ def dependencies(output: Path, loads: list[str]) -> None:
     for target, pattern in forbidden.items():
         if not re.search(pattern, report_for(requires, target, control=True)):
             raise SystemExit(f"{target}: forbidden dependency was not detected")
-    fifo = pending + ".take_first_on_source_channel"
-    if occurrences + ".source_lane :" not in report_for(requires, fifo).splitlines():
+    fifo = channels + ".take_first_on_source_channel"
+    if channels + ".source_lane :" not in report_for(requires, fifo).splitlines():
         raise SystemExit("historical FIFO relation did not expose its lane dependency")
     fifo_pattern = "|".join(re.escape(name) + r"\b" for name in
-                           (occurrences + ".source_lane", pending + ".same_channel", fifo))
+                           (channels + ".source_lane", channels + ".same_channel", fifo))
     for export, witness in ((source + ".step", local + ".reply_local"),
                             (source + ".final", source + ".positions"),
-                            (role_steps + ".waiting_code", "Choreography.Choreo2.Choreo"),
+                            (waiting + ".waiting_code", "Choreography.Choreo2.Choreo"),
                             (wf + ".well_formed", wf + ".wire_law")):
         report = report_for(requires, export)
         if (witness not in report or any(re.search(p, report) for p in forbidden.values())
                 or (export == source + ".step" and re.search(fifo_pattern, report))
                 or (export.startswith(wf + ".") and any(mod + "." in report
-                    for mod in (source, role_steps, pending, occurrences)))):
+                    for mod in (source, role_steps, pending, occurrences, waiting, channels)))):
             raise SystemExit(f"{export}: missing witness or forbidden operational dependency")
     report = report_for(f"Require {match} {runs}.\n", match + ".matches")
     witnesses = (match + ".state_match", match + ".residuals", messages + ".represents",
@@ -291,8 +297,9 @@ def dependencies(output: Path, loads: list[str]) -> None:
     headers = set(report.splitlines())
     if (any(f"{name} :" not in headers for name in witnesses)
             or re.search(forbidden[runs + ".ready"], report)
-            or re.search(re.escape(endpoints) + r"\.(?:endpoints_possible|endpoint_possible|possible)\b", report)
-            or progress + "." in report or correspondence + "." in report):
+            or any(re.search(re.escape(mod) + r"\.(?:endpoints_possible|endpoint_possible|possible)\b", report)
+                   for mod in (endpoints, possible))
+            or any(mod + "." in report for mod in (progress, correspondence, contracts))):
         raise SystemExit("matches: missing state/history dependency or forbidden readiness/theorem dependency")
 
 
@@ -319,7 +326,7 @@ def check(output: Path, external: list[str], root: Path, generated: Path) -> Non
     evidence = output.parent / "final"
     evidence.mkdir()
     contract = evidence / "PublicContract.v"
-    contract.write_text("Require ParkourTheories.Tests.Projection.RunAndProgressTypes.\n")
+    contract.write_text("From ParkourTheories.Tests.Projection Require Specification RunAndProgressTypes.\n")
     compile_v(evidence, loads, contract)
     for policy, library, exports in (
         ("closed", "ParkourTheories.Projection.Progress", ("epp_preserves_deadlock_freedom",
@@ -336,7 +343,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="fresh evidence directory")
     parser.add_argument("--generated", type=Path, required=True, help="freshly translated Parkour library")
-    parser.add_argument("--project-root", type=Path, required=True, help="compiled theories/ and tests/ tree")
+    parser.add_argument("--project-root", type=Path, required=True, help="compiled spec/, theories/ and tests/ tree")
     parser.add_argument("libraries", type=Path, nargs="+", help="compiled base, transformer and support roots")
     args = parser.parse_intermixed_args()
     generated = args.generated.resolve()

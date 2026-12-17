@@ -11,6 +11,8 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 import itree_pins
+from audit_project import project_loads
+from frozen_inputs import verify_spec_inputs
 from parkour_base import SOURCE_BASE, prepare_base
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -21,6 +23,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--check-edits", action="store_true")
 mode.add_argument("--deps-only", action="store_true", help="prepare the generated libraries for standalone builds")
+mode.add_argument("--check-spec", action="store_true", help="compile the specification without proofs or fixtures")
 mode.add_argument("--check", action="store_true", help="check the translation, fixtures and theorem assumptions")
 parser.add_argument("--scratch", action="store_true", help="use a fresh build directory and leave lib/ and build/run/ alone")
 args = parser.parse_args()
@@ -88,6 +91,8 @@ def run(*command: Arg, cwd: Path | None = None, env: Mapping[str, str] | None = 
         raise SystemExit(status)
 
 
+if args.check or args.check_spec:
+    verify_spec_inputs(PARKOUR)
 if checked_translation:
     for module in modules():
         run(SCRIPTS / "checked-tool", "check", *invocation(*module))
@@ -135,10 +140,10 @@ def build_project(directory: str) -> None:
             if line.endswith(".v"):
                 (target / line).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source / line, target / line)
-    run("rocq", "makefile", "-f", "_CoqProject", "-o", "Makefile.coq", cwd=target.resolve(), env=rocq_env)
-    if not args.scratch:
+    else:
         # Existing objects may come from a different compiler. Acceptance also needs fresh diagnostics.
-        run("make", "-f", "Makefile.coq", "clean", cwd=target.resolve(), env=rocq_env)
+        run("make", f"clean-{directory}", env=rocq_env)
+    run("rocq", "makefile", "-f", "_CoqProject", "-o", "Makefile.coq", cwd=target.resolve(), env=rocq_env)
     # The project compiler checks warnings before parallel output is interleaved.
     log = out / f"make-{directory}.log"
     with log.open("w") as transcript, subprocess.Popen(
@@ -175,6 +180,10 @@ for module in modules():
 if args.deps_only:
     raise SystemExit(0)
 
+build_project("spec")
+if args.check_spec:
+    raise SystemExit(0)
+
 build_project("theories")
 if not args.check:
     raise SystemExit(0)
@@ -187,8 +196,7 @@ for theorem in ["owner_cond_sequential", "owner_cond_app", "owner_cond_false",
                 "peer_cond_false", "owner_cond_then_action"]:
     run("python3", SCRIPTS / "check-assumptions.py", "closed", lib.resolve(),
         f"ParkourTheories.Tests.Translation.ChoiceBroadcastOrder.{theorem}", *load_deps,
-        "-Q", (project / "theories").resolve(), "ParkourTheories",
-        "-Q", (project / "tests").resolve(), "ParkourTheories.Tests", cwd=out, env=rocq_env)
+        *project_loads(project.resolve()), cwd=out, env=rocq_env)
 
 run("python3", SCRIPTS / "check_semantics.py", out / "semantics",
     "--generated", lib, "--project-root", project.resolve(), "--", base, deps, support,
