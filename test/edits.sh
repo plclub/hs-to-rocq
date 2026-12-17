@@ -407,4 +407,14 @@ for version in "${versions[@]}"; do
     done
 done
 
+for version in "${versions[@]}"; do
+    # The base's Char is N, so a character pattern becomes a guard on its code
+    # point rather than a "c"%char pattern, which Rocq reads as ascii (#243).
+    begin_case char-literal-pattern
+    expect_success CharPattern
+    require_source 'GHC.Base.== #45'
+    reject_source '%char'
+    pass
+done
+
 printf '%s real-translator edit CLI cases passed\n' "$count"
