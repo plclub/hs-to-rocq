@@ -8,6 +8,8 @@ module HsToRocq.Edits.Parser (
 ) where
 
 import Data.Foldable
+import Data.Data (Data, gmapQ)
+import Data.Typeable (cast)
 import Data.Maybe
 import Data.Either
 import Data.List.NonEmpty (NonEmpty(..), (<|))
@@ -123,6 +125,7 @@ import HsToRocq.Edits.ParserState
   end             { TokWord    "end"            }
   struct          { TokWord    "struct"         }
   with            { TokWord    "with"           }
+  return          { TokWord    "return"         }
   -- GHC 9.10: if/then/else for conditional expressions in redefine bodies
   'if'            { TokWord    "if"             }
   'then'          { TokWord    "then"           }
@@ -448,8 +451,8 @@ Atom :: { Term }
   | '#' Num         { App1 "GHC.Num.fromInteger" (Num $2) }  -- GHC 9.10 unboxed literal patterns
   | '_'             { Underscore }
   | StringLit       { String $1 }
-  | match SepBy1(MatchItem, ',') with Many(Equation) end
-                    { Match $2 Nothing $4 }
+  | match SepBy1(MatchItem, ',') Optional(MatchReturn) with Many(Equation) end
+                    { Match $2 $3 $5 }
 
 TypeAnnotation :: { Term }
   : ':' Term    { $2 }
@@ -531,7 +534,16 @@ MutualDefinitions(p)
   : SepBy1(p, with)    { ($1, []) }
 
 MatchItem :: { MatchItem }
-  : Term                 { MatchItem $1 Nothing Nothing }
+  : Term Optional(MatchAs) Optional(MatchIn)    { MatchItem $1 $2 $3 }
+
+MatchAs :: { Name }
+  : as BinderName    { $2 }
+
+MatchIn :: { (Qualid, [Pattern]) }
+  : 'in' Qualid Many(AtomicPattern)    { ($2, $3) }
+
+MatchReturn :: { ReturnType }
+  : return Term    { ReturnType $2 }
 
 Equation :: { Equation }
   : Some(MultPattern) '=>' Term  { Equation $1 $3 }
@@ -555,7 +567,7 @@ AtomicPattern :: { Pattern }
   | '(' Pattern ')'    { $2 }
 
 Rewrite :: { Rewrite }
-  : forall Many(Word) ',' EqlessTerm '=' Term    { Rewrite $2 $4 $6 }
+  : forall Many(Word) ',' EqlessTerm '=' Term    {% simpleMatchesOnly (Rewrite $2 $4 $6) }
 
 --------------------------------------------------------------------------------
 -- Vernacular
@@ -672,6 +684,27 @@ ifMaybe Nothing  _j  n = n
 
 uncurry3 :: (a -> b -> c -> d) -> (a,b,c) -> d
 uncurry3 f = \(a,b,c) -> f a b c
+
+-- | Rewrite rules are matched only against simple @match@es (see
+-- "HsToRocq.Rocq.Gallina.Rewrite"), and substitution does not track variables
+-- bound by @as@ or @in@ clauses, so a rule containing a dependent match would
+-- silently never fire or be substituted wrongly. Refuse it instead.
+simpleMatchesOnly :: MonadParse m => Rewrite -> m Rewrite
+simpleMatchesOnly r@(Rewrite _ ruleLhs ruleRhs)
+  | dependentMatch ruleLhs = refuse "left-hand side" ruleLhs
+  | dependentMatch ruleRhs = refuse "right-hand side" ruleRhs
+  | otherwise = pure r
+  where
+    refuse side t = parseError $
+      "rewrite rules do not support dependent matches (as, in or return clauses); found one in the "
+        ++ side ++ ": " ++ showP t
+
+dependentMatch :: Data a => a -> Bool
+dependentMatch x = case cast x of
+  Just (Match items ret _) | isJust ret || any dependentItem items -> True
+  _ -> or (gmapQ dependentMatch x)
+  where
+    dependentItem (MatchItem _ asName inPattern) = isJust asName || isJust inPattern
 
 unexpected :: MonadParse m => Token -> m a
 unexpected tok = parseError $ "unexpected " ++ tokenDescription tok

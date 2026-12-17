@@ -339,6 +339,17 @@ termCases =
         , Equation (MultPattern (NumPat 0 :| [ArgsPat (Bare "Some") [QualidPat (Bare "z")]]) :|
             [MultPattern (NumPat 1 :| [ArgsPat (Bare "Some") [QualidPat (Bare "z")]])]) (Qualid (Bare "z"))
         ])
+  , ("dependent match with as and return clauses (#248)",
+      "match x as y return T with | _ => z end",
+      Match (MatchItem (Qualid (Bare "x")) (Just (Ident (Bare "y"))) Nothing :| [])
+        (Just (ReturnType (Qualid (Bare "T"))))
+        [Equation (MultPattern (UnderscorePat :| []) :| []) (Qualid (Bare "z"))])
+  , ("dependent match with an in clause on an indexed type (#248)",
+      "match d in Door s return Res s with | MkOpen n => n end",
+      Match (MatchItem (Qualid (Bare "d")) Nothing (Just (Bare "Door", [QualidPat (Bare "s")])) :| [])
+        (Just (ReturnType (App (Qualid (Bare "Res")) (PosArg (Qualid (Bare "s")) :| []))))
+        [Equation (MultPattern (ArgsPat (Bare "MkOpen") [QualidPat (Bare "n")] :| []) :| [])
+          (Qualid (Bare "n"))])
   , ("destructuring let pattern", "let 'Pair x y := pair in x",
       LetTick (ArgsPat (Bare "Pair") [QualidPat (Bare "x"), QualidPat (Bare "y")])
         (Qualid (Bare "pair")) (Qualid (Bare "x")))
@@ -407,6 +418,12 @@ rejectionChecks =
       "data type arguments Sample.Box (indices: n) (parameters: a)\n" "unexpected opening"
   , checkRejected "struct requires a name or position" parseEditList "termination Sample.f {struct}\n"
       "unexpected closing"
+  , checkRejected "rewrite refuses a dependent match on its left-hand side (#248)" parseEditList
+      "rewrite forall x, (match x as y return T with | _ => x end) = x\n"
+      "dependent matches (as, in or return clauses); found one in the left-hand side: match x"
+  , checkRejected "rewrite refuses a dependent match on its right-hand side (#248)" parseEditList
+      "rewrite forall x, f x = (match x in Door s return Res s with | _ => x end)\n"
+      "dependent matches (as, in or return clauses); found one in the right-hand side: match x"
   , checkRejected "fix requires a binder" parseTerm "fix loop {struct n} := n"
       "no binders given for fixpoint"
   , checkRejected "decreasing annotation must follow binders" parseTerm
