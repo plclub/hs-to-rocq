@@ -39,6 +39,7 @@ PASS = \
   PolyInstance3 \
   Bits \
   BitsRewrite \
+  RewriteShadow \
   PatternGuard \
   SoleCtorGuard \
   Guard2 \
