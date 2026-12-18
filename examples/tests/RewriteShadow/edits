@@ -1,0 +1,9 @@
+# The right-hand side binds `y` again, under a `fun` and in a match equation;
+# only the other occurrences are the rule's pattern variable.
+rewrite forall y, RewriteShadow.pick y = (fun y => y) (match y with | y => negb y end)
+
+# With the binders respected, `use b` is `negb b`; substituting under them would
+# give `b`.
+add RewriteShadow Theorem RewriteShadow.use_negates : RewriteShadow.use false = true.
+Proof. reflexivity. Qed.
+order RewriteShadow.use RewriteShadow.use_negates
