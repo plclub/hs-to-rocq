@@ -23,6 +23,8 @@ import HsToRocq.Edits.ParserState (Parser, runParser)
 import HsToRocq.Edits.Types
 import HsToRocq.Rocq.Gallina
 import HsToRocq.Rocq.Gallina.Rewrite (rewrite)
+import HsToRocq.Rocq.Subst (subst1)
+import HsToRocq.Rocq.SubstTy (substTy)
 import HsToRocq.Util.GHC.Module (ModuleData(..), mkModuleName)
 
 assertEqual :: (Eq a, Show a) => String -> a -> a -> IO ()
@@ -1030,6 +1032,45 @@ programChecks =
       ]
   ]
 
+-- Substitution stops at a binder of the same name (it is still not capture
+-- avoiding).
+substChecks :: [IO ()]
+substChecks =
+  [ rewritten "rewrite does not substitute a fun binder of the pattern variable's name"
+      "rewrite forall y, Sample.k y = Sample.app (fun y => y) y"
+      "Sample.app (fun y => y) 5"
+  , rewritten "a binder's type sees the binders before it, not after"
+      "rewrite forall y, Sample.k y = fun (a : y) (y : Type) (b : y) => b"
+      "fun (a : 5) (y : Type) (b : y) => b"
+  , rewritten "rewrite substitutes a let's value but not its body under the let's binder"
+      "rewrite forall y, Sample.k y = Sample.app (let y := y in y) (let z := y in z)"
+      "Sample.app (let y := 5 in y) (let z := 5 in z)"
+  , rewritten "rewrite does not substitute a match equation's pattern variable"
+      "rewrite forall y, Sample.k y = match y with | Some y => y | None => y end"
+      "match 5 with | Some y => y | None => 5 end"
+  , assertEqual "as binds over the return type only"
+      (dependentMatch (Num 1) (Just (Ident x)) Nothing (Num 1))
+      (subst1 x (Num 1) (dependentMatch (Qualid x) (Just (Ident x)) Nothing (Qualid x)))
+  , assertEqual "in binds over the return type only"
+      (dependentMatch (Num 1) Nothing (Just (Qualified "Sample" "T", [QualidPat x])) (Num 1))
+      (subst1 x (Num 1) (dependentMatch (Qualid x) Nothing (Just (Qualified "Sample" "T", [QualidPat x])) (Qualid x)))
+  , assertEqual "substTy does not substitute a type variable rebound by a fun"
+      (parseWith parseTerm "fun (x : nat) (a : Type) (y : a) => y")
+      (substTy (M.singleton (Bare "a") (Qualid (Bare "nat")))
+        <$> parseWith parseTerm "fun (x : a) (a : Type) (y : a) => y")
+  ]
+  where
+    x = Bare "x"
+    -- each rule is applied to Sample.k 5
+    rewritten label rule expected = assertEqual label (parseWith parseTerm expected) $ do
+      ed <- parseConfig (rule <> "\n")
+      rewrite (_rewrites ed) <$> parseWith parseTerm "Sample.k 5"
+    -- match <scrutinee> [as x] [in Sample.T x] return Sample.P x with _ => <body> end
+    dependentMatch scrut oas oin body =
+      Match (MatchItem scrut oas oin :| [])
+            (Just (ReturnType (App (Qualid (Qualified "Sample" "P")) (PosArg (Qualid x) :| []))))
+            [Equation (MultPattern (UnderscorePat :| []) :| []) body]
+
 main :: IO ()
 main = do
   let checks =
@@ -1049,6 +1090,6 @@ main = do
         [ assertEqual ("duplicate " ++ label ++ " diagnostic") (Left expected) (buildEdits [first, second])
         | (label, first, second, expected) <- duplicateCases
         ] ++ mappingChecks ++ additionChecks ++ scopeChecks ++ exceptChecks ++ mergeChecks ++ rewriteChecks
-          ++ definitionKeyChecks ++ invariantChecks ++ taskChecks ++ programChecks
+          ++ definitionKeyChecks ++ invariantChecks ++ taskChecks ++ programChecks ++ substChecks
   sequence_ checks
   putStrLn ("Edits checks passed (" ++ show (length checks) ++ " assertions).")
