@@ -165,7 +165,10 @@ convertPat (SplicePat NOEXTP _) =
 
 convertPat (LitPat NOEXTP lit) =
   case lit of
-    GHC.HsChar   _ c       -> pure $ InScopePat (StringPat $ T.singleton c) "char"
+    -- The base's Char is N: a character pattern becomes a guard on its code
+    -- point, as integer literal patterns do. A "c"%char pattern would be read
+    -- by Stdlib's ascii notation and does not typecheck against Char (#243).
+    GHC.HsChar   _ c       -> convertIntegerPat "`Char' literal patterns" (toInteger (fromEnum c))
     HsCharPrim   _ _       -> convUnsupported "`Char#' literal patterns"
     GHC.HsString _ fs      -> pure . StringPat $ fsToText fs
     HsStringPrim _ _       -> convUnsupported "`Addr#' literal patterns"
