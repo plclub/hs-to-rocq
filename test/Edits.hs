@@ -120,6 +120,8 @@ grammarCases =
   , ("skip class", "skip class Sample.Class", SkipClassEdit (Qualified "Sample" "Class"))
   , ("skip method", "skip method Sample.Class methodName",
       SkipMethodEdit (Qualified "Sample" "Class") "methodName")
+  , ("skip method named return", "skip method GHC.Base.Monad return",
+      SkipMethodEdit (Qualified "GHC.Base" "Monad") "return")
   , ("skip equation preserves argument patterns", "skip equation Sample.choose (Just x) _ 7",
       SkipEquationEdit (Qualified "Sample" "choose")
         (ArgsPat (Bare "Just") [QualidPat (Bare "x")] :| [UnderscorePat, NumPat 7]))
@@ -161,6 +163,11 @@ grammarCases =
           (PosArg (Qualid (Bare "x")) :| [PosArg (Qualid (Bare "y"))]))
         (App (Qualid (Qualified "Sample" "pair"))
           (PosArg (Qualid (Bare "y")) :| [PosArg (Qualid (Bare "x"))]))))
+  , ("rewrite variable named return",
+      "rewrite forall return, Sample.k return = return",
+      RewriteEdit (Rewrite ["return"]
+        (App (Qualid (Qualified "Sample" "k")) (PosArg (Qualid (Bare "return")) :| []))
+        (Qualid (Bare "return"))))
   , ("coinductive type", "coinductive Sample.Stream", CoinductiveEdit (Qualified "Sample" "Stream"))
   , ("rename module", "rename module Original.Sample Target.Sample",
       RenameModuleEdit (mkModuleName "Original.Sample") (mkModuleName "Target.Sample"))
@@ -350,6 +357,11 @@ termCases =
         (Just (ReturnType (App (Qualid (Bare "Res")) (PosArg (Qualid (Bare "s")) :| []))))
         [Equation (MultPattern (ArgsPat (Bare "MkOpen") [QualidPat (Bare "n")] :| []) :| [])
           (Qualid (Bare "n"))])
+  , ("return is a name outside the return clause of a match",
+      "match k (return) return T with | return => return end",
+      Match (MatchItem (App (Qualid (Bare "k")) (PosArg (Qualid (Bare "return")) :| [])) Nothing Nothing :| [])
+        (Just (ReturnType (Qualid (Bare "T"))))
+        [Equation (MultPattern (QualidPat (Bare "return") :| []) :| []) (Qualid (Bare "return"))])
   , ("destructuring let pattern", "let 'Pair x y := pair in x",
       LetTick (ArgsPat (Bare "Pair") [QualidPat (Bare "x"), QualidPat (Bare "y")])
         (Qualid (Bare "pair")) (Qualid (Bare "x")))

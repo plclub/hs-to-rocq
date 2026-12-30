@@ -49,6 +49,7 @@ PASS = \
   GADT \
   GADTIndex \
   DependentMatch \
+  ReturnName \
   Underscore_Module \
   LetPattern \
   AxiomatizeModule \
