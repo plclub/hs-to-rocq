@@ -44,6 +44,7 @@ PASS = \
   Guard2 \
   Notations \
   Renamed \
+  Public \
   RenameModule \
   Mutrec \
   GADT \
@@ -189,6 +190,11 @@ Renamed.v: FORCE $(SRC_DIR)/RenameMe.hs $(SRC_DIR)/RenameMe.hs-boot $(SRC_DIR)/R
 
 RenameModule.v:: Renamed.vo
 
+Public.v: FORCE $(SRC_DIR)/SameName.hs $(SRC_DIR)/SameName/edits
+	@rm -f Public.v
+	$(HS_TO_ROCQ) $(HS_EXTRA) -N -e $(SRC_DIR)/SameName/edits -e $(SRC_DIR)/renamings $(HS_IMPORT) -o . $(SRC_DIR)/SameName.hs 1>/dev/null || { rm -f Public.v; exit 1; }
+	@test -e Public.v || { echo "Public.v: translation produced no output" >&2; exit 1; }
+
 RocqFromImports.v: Other/Coq/Init/Decimal.vo
 RocqFromImports.pass: TYPECHECK = $(COMPILER) -Q . "" 1>/dev/null
 
@@ -215,7 +221,7 @@ ModuleEdits/Support.v: FORCE $(SRC_DIR)/ModuleEdits/Support.hs $(SRC_DIR)/Module
 FORCE:
 
 clean:
-	rm -rf */*.vo */*.glob */*.v.d *.vo *.vok *.vos *.v.d *.glob *.h2ci .*.aux *.hi *.o *.hi-boot *.o-boot $(VFILES) Renamed.v _CoqProject Makefile.coq *~
+	rm -rf */*.vo */*.glob */*.v.d *.vo *.vok *.vos *.v.d *.glob *.h2ci .*.aux *.hi *.o *.hi-boot *.o-boot $(VFILES) Renamed.v Public.v _CoqProject Makefile.coq *~
 	rm -f Other/Coq/Init/Decimal.v Other/Coq/Init/Decimal.h2ci Other/Coq/Init/Decimal.vo Other/Coq/Init/Decimal.vok Other/Coq/Init/Decimal.vos Other/Coq/Init/Decimal.glob Other/Coq/Init/.Decimal.aux
 	rm -f ModuleEdits/Support.v ModuleEdits/Support.h2ci ModuleEdits/Support.vo ModuleEdits/Support.vok ModuleEdits/Support.vos ModuleEdits/Support.glob ModuleEdits/.Support.aux
 

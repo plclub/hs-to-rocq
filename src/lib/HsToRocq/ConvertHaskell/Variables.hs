@@ -2,7 +2,7 @@
 
 module HsToRocq.ConvertHaskell.Variables (
   -- * Generate variable names
-  var,
+  var, toQid,
   recordField, bareName,
   freeVar', freeVar,
   -- * Avoiding reserved words/names

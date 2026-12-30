@@ -1,0 +1,5 @@
+rename module SameName Public
+
+# The edit suggested by the warning for a constructor named like its type.
+# Value renames apply before module renames, so it names SameName.Box.
+rename value SameName.Box = Public.Mk_Box
