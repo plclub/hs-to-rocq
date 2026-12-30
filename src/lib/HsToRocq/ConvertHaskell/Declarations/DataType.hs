@@ -247,15 +247,26 @@ convertDataDecl name tvs defn = do
   addKindVars <- view (edits.polyKinds.at coqName) >>= \case
     Just ids -> pure $ (++) ((\id -> mkTypedBinder Implicit (Ident $ Bare id) $ Qualid (Bare "Type")) <$> toList ids)
     Nothing  -> pure id
-  kinds     <- (++ repeat Nothing) . map Just . maybe [] NE.toList <$> view (edits.dataKinds.at coqName)
   let cvtName tv = Ident <$> var TypeNS (unLoc tv)
   let getName (L _ (UserTyVar NOEXTP GHC_900(_) name)) = name
       getName (L _ (KindedTyVar NOEXTP GHC_900(_) name _)) = name
 #if __GLASGOW_HASKELL__ >= 806
       getName (L _ (XTyVarBndr v)) = noExtCon v
 #endif
+      sourceKind (L _ (KindedTyVar NOEXTP GHC_900(_) _ k)) = namedKind <$> convertLHsType k
+      sourceKind _ = pure Nothing
+      namedKind t@(Qualid q@(Qualified _ _)) | qualidBase q /= "Type" = Just t
+      namedKind _ = Nothing
       mkBndr (Just t) n = mkBinders Coq.Explicit (n NE.:| []) t
       mkBndr Nothing n = ExplicitBinder n
+
+  -- A `data kinds` edit wins. Without one, a parameter's kind signature in the
+  -- source is used when it names a single (promoted) type, such as
+  -- @(c :: Currency)@ (#241); other kinds (variables, arrows, Type) are left
+  -- to Rocq to infer, as before.
+  kinds     <- view (edits.dataKinds.at coqName) >>= \case
+    Just ks -> pure (map Just (NE.toList ks) ++ repeat Nothing)
+    Nothing -> (++ repeat Nothing) <$> withCurrentDefinition coqName (traverse sourceKind tvs)
 
   rawParams <- addKindVars <$> zipWithM (\n t -> mkBndr t <$> cvtName (getName n)) tvs kinds
 

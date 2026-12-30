@@ -48,6 +48,7 @@ PASS = \
   Mutrec \
   GADT \
   GADTIndex \
+  PhantomKind \
   Underscore_Module \
   LetPattern \
   AxiomatizeModule \
