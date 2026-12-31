@@ -8,6 +8,8 @@ module HsToRocq.Edits.Parser (
 ) where
 
 import Data.Foldable
+import Data.Data (Data, gmapQ)
+import Data.Typeable (cast)
 import Data.Maybe
 import Data.Either
 import Data.List.NonEmpty (NonEmpty(..), (<|))
@@ -123,6 +125,7 @@ import HsToRocq.Edits.ParserState
   end             { TokWord    "end"            }
   struct          { TokWord    "struct"         }
   with            { TokWord    "with"           }
+  return          { TokWord    "return"         }
   -- GHC 9.10: if/then/else for conditional expressions in redefine bodies
   'if'            { TokWord    "if"             }
   'then'          { TokWord    "then"           }
@@ -262,8 +265,14 @@ Lines(p)
   : SkipMany(eol) EndBy(p, SkipSome(eol))    { $2 }
 
 WordOrOp :: { Ident }
-  : Word    { $1 }
-  | Op      { $1 }
+  : NameWord    { $1 }
+  | Op          { $1 }
+
+-- `return` is a keyword only in the return clause of a match; anywhere else it
+-- is an ordinary name, such as the method of Haskell's Monad class.
+NameWord :: { Ident }
+  : Word      { $1 }
+  | return    { "return" }
 
 --------------------------------------------------------------------------------
 -- Renamings
@@ -335,7 +344,7 @@ Edit :: { Edit }
   | skip Qualid                                           { SkipEdit                         $2                                    }
   | skip constructor Qualid                               { SkipConstructorEdit              $3                                    }
   | skip class Qualid                                     { SkipClassEdit                    $3                                    }
-  | skip method Qualid Word                               { SkipMethodEdit                   $3 $4                                 }
+  | skip method Qualid NameWord                           { SkipMethodEdit                   $3 $4                                 }
   | skip equation Qualid Some(AtomicPattern)              { SkipEquationEdit                 $3 $4                                 }
   | skip case pattern Pattern                             { SkipCasePatternEdit              $4                                    }
   | skip module ModuleName                                { SkipModuleEdit                   $3                                    }
@@ -399,6 +408,12 @@ ExitRocqParsing :: { () }
 Qualid :: { Qualid }
   : WordOrOp   {% forceIdentToQualid $1 }
 
+-- A name in a match item, which can be followed by the return clause, so it
+-- cannot be `return`.
+MatchItemQualid :: { Qualid }
+  : Word    {% forceIdentToQualid $1 }
+  | Op      {% forceIdentToQualid $1 }
+
 QualOp :: { Qualid }
   : Op   {% forceIdentToQualid $1  }
   | '='  {% forceIdentToQualid "=" }
@@ -407,49 +422,61 @@ EqlessQualOp :: { Qualid }
   : Op   {% forceIdentToQualid $1 }
 
 EqlessTerm :: { Term }
-  : MediumTerm(EqlessQualOp, EqlessTerm)    { $1 }
+  : MediumTerm(EqlessQualOp, EqlessTerm, Atom)    { $1 }
 
 Term :: { Term }
-  : LargeTerm    { $1 }
-  | MediumTerm(QualOp, Term)    { $1 }
+  : LargeTerm(Term)    { $1 }
+  | MediumTerm(QualOp, Term, Atom)    { $1 }
 
-LargeTerm :: { Term }
-  : fun   Binders '=>' Term     { Fun $2 $4 }
-  | fix   FixBodies             { Fix   $2 }
-  | cofix FixBodies             { Cofix $2 }
-  | forall Binders ',' Term     { Forall $2 $4 }
-  | 'if' Term 'then' Term 'else' Term  { If SymmetricIf $2 Nothing $4 $6 }  -- conditional exprs in redefine bodies
+-- The term of a match item. It is a Term, except that a name at its end
+-- cannot be `return`, which starts the return clause.
+MatchItemTerm :: { Term }
+  : LargeTerm(MatchItemTerm)    { $1 }
+  | MediumTerm(QualOp, MatchItemTerm, MatchItemAtom)    { $1 }
+
+LargeTerm(RTerm) :: { Term }
+  : fun   Binders '=>' RTerm    { Fun $2 $4 }
+  | fix   FixBodies(RTerm)      { Fix   $2 }
+  | cofix FixBodies(RTerm)      { Cofix $2 }
+  | forall Binders ',' RTerm    { Forall $2 $4 }
+  | 'if' Term 'then' Term 'else' RTerm  { If SymmetricIf $2 Nothing $4 $6 }  -- conditional exprs in redefine bodies
 
 -- Lets us implement EqlessTerm
-MediumTerm(Binop, RTerm) :: { Term }
+MediumTerm(Binop, RTerm, Atom_) :: { Term }
   : 'let' Qualid Many(Binder) Optional(TypeAnnotation) ':=' Term 'in' RTerm     { Let $2 $3 $4 $6 $8 }
   | 'let' '\'' Pattern ':=' Term 'in' RTerm                                     { LetTick $3 $5 $7 }
-  | 'let' fix FixBody 'in' RTerm                                                { LetFix $3 $5 }  -- local recursive functions in redefine bodies
-  | SmallishTerm(Binop) ':' RTerm { HasType $1 $3 }
-  | SmallishTerm(Binop) { $1 }
+  | 'let' fix FixBody(Term) 'in' RTerm                                          { LetFix $3 $5 }  -- local recursive functions in redefine bodies
+  | SmallishTerm(Binop, Atom_) ':' RTerm { HasType $1 $3 }
+  | SmallishTerm(Binop, Atom_) { $1 }
 
 -- SmallTerms separated by binary operators
-SmallishTerm(Binop) :: { Term }
-  : ExplicitSepBy1(SmallTerm, Binop)
+SmallishTerm(Binop, Atom_) :: { Term }
+  : ExplicitSepBy1(SmallTerm(Atom_), Binop)
     {% uncurry buildSTB $1 }
 
-SmallTerm :: { Term }
-  : Atom Many(Arg)           { appList     $1 $2 } -- App or Atom
-  | '@' Qualid Many(Atom)    { ExplicitApp $2 $3 }
+SmallTerm(Atom_) :: { Term }
+  : Atom_ Many(Arg(Atom_))    { appList     $1 $2 } -- App or Atom
+  | '@' Qualid Many(Atom_)    { ExplicitApp $2 $3 }
 
-Arg :: { Arg }
-  : '(' Word ':=' Term ')'    { NamedArg $2 $4 }
-  | Atom                      { PosArg   $1 }
+Arg(Atom_) :: { Arg }
+  : '(' NameWord ':=' Term ')'    { NamedArg $2 $4 }
+  | Atom_                         { PosArg   $1 }
 
 Atom :: { Term }
+  : GenAtom(Qualid)    { $1 }
+
+MatchItemAtom :: { Term }
+  : GenAtom(MatchItemQualid)    { $1 }
+
+GenAtom(Qualid_) :: { Term }
   : '(' Term ')'    { $2 }
-  | Qualid          { Qualid $1 }
+  | Qualid_         { Qualid $1 }
   | Num             { Num $1 }
   | '#' Num         { App1 "GHC.Num.fromInteger" (Num $2) }  -- GHC 9.10 unboxed literal patterns
   | '_'             { Underscore }
   | StringLit       { String $1 }
-  | match SepBy1(MatchItem, ',') with Many(Equation) end
-                    { Match $2 Nothing $4 }
+  | match SepBy1(MatchItem, ',') Optional(MatchReturn) with Many(Equation) end
+                    { Match $2 $3 $5 }
 
 TypeAnnotation :: { Term }
   : ':' Term    { $2 }
@@ -469,11 +496,11 @@ GenFixBodies(body)
   : body                                    %prec GenFixBodyOne { Left $1 }
   | body with SepBy1(body,with) for Qualid                      { Right ($1,$3,$5) }
 
-FixBodies :: { FixBodies }
-  : GenFixBodies(FixBody)    { either FixOne (uncurry3 FixMany) $1 }
+FixBodies(RTerm) :: { FixBodies }
+  : GenFixBodies(FixBody(RTerm))    { either FixOne (uncurry3 FixMany) $1 }
 
-FixBody :: { FixBody }
-  : Qualid FixBinders Optional(TypeAnnotation) ':=' Term    { uncurry (FixBody $1) $2 $3 $5 }
+FixBody(RTerm) :: { FixBody }
+  : Qualid FixBinders Optional(TypeAnnotation) ':=' RTerm    { uncurry (FixBody $1) $2 $3 $5 }
 
 -- There is an ambiguity between @{implicitVar : ty}@ and @{struct x}@.  Our
 -- options are either (a) use right-recursion and incur stack space blowup, or
@@ -531,7 +558,16 @@ MutualDefinitions(p)
   : SepBy1(p, with)    { ($1, []) }
 
 MatchItem :: { MatchItem }
-  : Term                 { MatchItem $1 Nothing Nothing }
+  : MatchItemTerm Optional(MatchAs) Optional(MatchIn)    { MatchItem $1 $2 $3 }
+
+MatchAs :: { Name }
+  : as BinderName    { $2 }
+
+MatchIn :: { (Qualid, [Pattern]) }
+  : 'in' Qualid Many(GenAtomicPattern(MatchItemQualid))    { ($2, $3) }
+
+MatchReturn :: { ReturnType }
+  : return Term    { ReturnType $2 }
 
 Equation :: { Equation }
   : Some(MultPattern) '=>' Term  { Equation $1 $3 }
@@ -549,13 +585,16 @@ Pattern :: { Pattern }
   | AtomicPattern                     { $1 }
 
 AtomicPattern :: { Pattern }
+  : GenAtomicPattern(Qualid)    { $1 }
+
+GenAtomicPattern(Qualid_) :: { Pattern }
   : '_'                { UnderscorePat }
   | Num                { NumPat $1 }
-  | Qualid             { QualidPat $1  }
+  | Qualid_            { QualidPat $1  }
   | '(' Pattern ')'    { $2 }
 
 Rewrite :: { Rewrite }
-  : forall Many(Word) ',' EqlessTerm '=' Term    { Rewrite $2 $4 $6 }
+  : forall Many(NameWord) ',' EqlessTerm '=' Term    {% simpleMatchesOnly (Rewrite $2 $4 $6) }
 
 --------------------------------------------------------------------------------
 -- Vernacular
@@ -588,8 +627,8 @@ Definition :: { Definition }
   |          'Let'        Qualid Many(Binder) Optional(TypeAnnotation) ':=' Term    { LetDef           $2 $3 $4 $6 }
 
 Fixpoint :: { Fixpoint }
-  : 'Fixpoint'   MutualDefinitions(FixBody)    { uncurry Fixpoint   $2 }
-  | 'CoFixpoint' MutualDefinitions(FixBody)    { uncurry CoFixpoint $2 }
+  : 'Fixpoint'   MutualDefinitions(FixBody(Term))    { uncurry Fixpoint   $2 }
+  | 'CoFixpoint' MutualDefinitions(FixBody(Term))    { uncurry CoFixpoint $2 }
 
 Order :: { Order }
   : '{' struct Qualid '}'                          { StructOrder $3 }
@@ -672,6 +711,27 @@ ifMaybe Nothing  _j  n = n
 
 uncurry3 :: (a -> b -> c -> d) -> (a,b,c) -> d
 uncurry3 f = \(a,b,c) -> f a b c
+
+-- | Rewrite rules are matched only against simple @match@es (see
+-- "HsToRocq.Rocq.Gallina.Rewrite"), and substitution does not track variables
+-- bound by @as@ or @in@ clauses, so a rule containing a dependent match would
+-- silently never fire or be substituted wrongly. Refuse it instead.
+simpleMatchesOnly :: MonadParse m => Rewrite -> m Rewrite
+simpleMatchesOnly r@(Rewrite _ ruleLhs ruleRhs)
+  | dependentMatch ruleLhs = refuse "left-hand side" ruleLhs
+  | dependentMatch ruleRhs = refuse "right-hand side" ruleRhs
+  | otherwise = pure r
+  where
+    refuse side t = parseError $
+      "rewrite rules do not support dependent matches (as, in or return clauses); found one in the "
+        ++ side ++ ": " ++ showP t
+
+dependentMatch :: Data a => a -> Bool
+dependentMatch x = case cast x of
+  Just (Match items ret _) | isJust ret || any dependentItem items -> True
+  _ -> or (gmapQ dependentMatch x)
+  where
+    dependentItem (MatchItem _ asName inPattern) = isJust asName || isJust inPattern
 
 unexpected :: MonadParse m => Token -> m a
 unexpected tok = parseError $ "unexpected " ++ tokenDescription tok

@@ -1,0 +1,7 @@
+# `return` is a keyword only in the return clause of a match; elsewhere in
+# edits it is an ordinary name, here a rewrite variable.
+# `use` only equals its argument if this rule rewrites `k b` to `b`.
+rewrite forall return, ReturnName.k return = return
+add ReturnName Theorem ReturnName.use_rewritten : ReturnName.use true = true.
+Proof. reflexivity. Qed.
+order ReturnName.use ReturnName.use_rewritten

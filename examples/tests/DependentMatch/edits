@@ -1,0 +1,27 @@
+# Variables bound by `as` and `in` scope over the `return` type only. The outer
+# `x` is used in the inner match's branch, so `capture` must not be printed with
+# `fun '(_) => ...`, which would make that `x` the global one.
+redefine Definition DependentMatch.capture : bool -> bool :=
+  fun x => match x with | _ => match true as x return bool with | _ => x end end.
+add DependentMatch Theorem DependentMatch.capture_uses_its_argument : DependentMatch.capture false = false.
+Proof. reflexivity. Qed.
+order DependentMatch.capture DependentMatch.capture_uses_its_argument
+
+# A one-branch match with an `as` or `in` clause has no `let '` form.
+redefine Definition DependentMatch.singleAs : unit -> nat :=
+  fun u => match u as y with | tt => 0 end.
+redefine Definition DependentMatch.singleIn : unit -> nat :=
+  fun u => match u in unit with | tt => 0 end.
+
+# An `in` clause keeps the parentheses of its pattern arguments.
+add type DependentMatch Inductive DependentMatch.Fin : nat -> Type :=
+  | DependentMatch.F1 : forall (n : nat), DependentMatch.Fin (S n)
+  | DependentMatch.FS : forall (n : nat), DependentMatch.Fin n -> DependentMatch.Fin (S n).
+redefine Definition DependentMatch.predOf {k : nat} : DependentMatch.Fin (S k) -> nat :=
+  fun f => match f in DependentMatch.Fin (S n) return nat with
+           | DependentMatch.F1 n => n
+           | DependentMatch.FS n _ => n
+           end.
+add DependentMatch Theorem DependentMatch.predOf_F1 : DependentMatch.predOf (DependentMatch.F1 3) = 3.
+Proof. reflexivity. Qed.
+order DependentMatch.predOf DependentMatch.predOf_F1

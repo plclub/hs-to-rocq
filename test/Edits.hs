@@ -120,6 +120,8 @@ grammarCases =
   , ("skip class", "skip class Sample.Class", SkipClassEdit (Qualified "Sample" "Class"))
   , ("skip method", "skip method Sample.Class methodName",
       SkipMethodEdit (Qualified "Sample" "Class") "methodName")
+  , ("skip method named return", "skip method GHC.Base.Monad return",
+      SkipMethodEdit (Qualified "GHC.Base" "Monad") "return")
   , ("skip equation preserves argument patterns", "skip equation Sample.choose (Just x) _ 7",
       SkipEquationEdit (Qualified "Sample" "choose")
         (ArgsPat (Bare "Just") [QualidPat (Bare "x")] :| [UnderscorePat, NumPat 7]))
@@ -161,6 +163,11 @@ grammarCases =
           (PosArg (Qualid (Bare "x")) :| [PosArg (Qualid (Bare "y"))]))
         (App (Qualid (Qualified "Sample" "pair"))
           (PosArg (Qualid (Bare "y")) :| [PosArg (Qualid (Bare "x"))]))))
+  , ("rewrite variable named return",
+      "rewrite forall return, Sample.k return = return",
+      RewriteEdit (Rewrite ["return"]
+        (App (Qualid (Qualified "Sample" "k")) (PosArg (Qualid (Bare "return")) :| []))
+        (Qualid (Bare "return"))))
   , ("coinductive type", "coinductive Sample.Stream", CoinductiveEdit (Qualified "Sample" "Stream"))
   , ("rename module", "rename module Original.Sample Target.Sample",
       RenameModuleEdit (mkModuleName "Original.Sample") (mkModuleName "Target.Sample"))
@@ -339,6 +346,22 @@ termCases =
         , Equation (MultPattern (NumPat 0 :| [ArgsPat (Bare "Some") [QualidPat (Bare "z")]]) :|
             [MultPattern (NumPat 1 :| [ArgsPat (Bare "Some") [QualidPat (Bare "z")]])]) (Qualid (Bare "z"))
         ])
+  , ("dependent match with as and return clauses (#248)",
+      "match x as y return T with | _ => z end",
+      Match (MatchItem (Qualid (Bare "x")) (Just (Ident (Bare "y"))) Nothing :| [])
+        (Just (ReturnType (Qualid (Bare "T"))))
+        [Equation (MultPattern (UnderscorePat :| []) :| []) (Qualid (Bare "z"))])
+  , ("dependent match with an in clause on an indexed type (#248)",
+      "match d in Door s return Res s with | MkOpen n => n end",
+      Match (MatchItem (Qualid (Bare "d")) Nothing (Just (Bare "Door", [QualidPat (Bare "s")])) :| [])
+        (Just (ReturnType (App (Qualid (Bare "Res")) (PosArg (Qualid (Bare "s")) :| []))))
+        [Equation (MultPattern (ArgsPat (Bare "MkOpen") [QualidPat (Bare "n")] :| []) :| [])
+          (Qualid (Bare "n"))])
+  , ("return is a name outside the return clause of a match",
+      "match k (return) return T with | return => return end",
+      Match (MatchItem (App (Qualid (Bare "k")) (PosArg (Qualid (Bare "return")) :| [])) Nothing Nothing :| [])
+        (Just (ReturnType (Qualid (Bare "T"))))
+        [Equation (MultPattern (QualidPat (Bare "return") :| []) :| []) (Qualid (Bare "return"))])
   , ("destructuring let pattern", "let 'Pair x y := pair in x",
       LetTick (ArgsPat (Bare "Pair") [QualidPat (Bare "x"), QualidPat (Bare "y")])
         (Qualid (Bare "pair")) (Qualid (Bare "x")))
@@ -407,6 +430,12 @@ rejectionChecks =
       "data type arguments Sample.Box (indices: n) (parameters: a)\n" "unexpected opening"
   , checkRejected "struct requires a name or position" parseEditList "termination Sample.f {struct}\n"
       "unexpected closing"
+  , checkRejected "rewrite refuses a dependent match on its left-hand side (#248)" parseEditList
+      "rewrite forall x, (match x as y return T with | _ => x end) = x\n"
+      "dependent matches (as, in or return clauses); found one in the left-hand side: match x"
+  , checkRejected "rewrite refuses a dependent match on its right-hand side (#248)" parseEditList
+      "rewrite forall x, f x = (match x in Door s return Res s with | _ => x end)\n"
+      "dependent matches (as, in or return clauses); found one in the right-hand side: match x"
   , checkRejected "fix requires a binder" parseTerm "fix loop {struct n} := n"
       "no binders given for fixpoint"
   , checkRejected "decreasing annotation must follow binders" parseTerm
