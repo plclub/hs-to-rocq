@@ -407,4 +407,43 @@ for version in "${versions[@]}"; do
     done
 done
 
+for version in "${versions[@]}"; do
+    # A constructor named like its type is refused by Rocq (#240): the
+    # translator says which rename edit fixes it, and is quiet once it is there.
+    begin_case same-name-constructor-warning
+    expect_success SameName
+    require_text "$log" 'the constructor SameName.Box has the same name as its type'
+    require_text "$log" 'rename value SameName.Box = SameName.Mk_Box'
+    pass
+
+    begin_case same-name-constructor-renamed
+    write_edits rename 'rename value SameName.Box = SameName.Mk_Box'
+    expect_success SameName -e "$work/rename.edits"
+    reject_text "$log" 'has the same name as its type'
+    require_source 'Mk_Box'
+    pass
+
+    # Value renames apply before module renames, so with the module renamed
+    # the suggested edit still names the constructor by its Haskell module.
+    begin_case same-name-constructor-module-renamed
+    write_edits module 'rename module SameName Public'
+    translate SameName -e "$work/module.edits"
+    [[ $status -eq 0 ]] || fail "translator exited $status (expected success)"
+    require_outputs Public
+    require_text "$log" 'the constructor Public.Box has the same name as its type'
+    require_text "$log" 'rename value SameName.Box = Public.Mk_Box'
+    pass
+
+    begin_case same-name-constructor-module-renamed-fixed
+    write_edits module 'rename module SameName Public' 'rename value SameName.Box = Public.Mk_Box'
+    translate SameName -e "$work/module.edits"
+    [[ $status -eq 0 ]] || fail "translator exited $status (expected success)"
+    require_outputs Public
+    generated="$out/Public.v"
+    reject_text "$log" 'has the same name as its type'
+    require_source 'Mk_Box'
+    reject_source '| Box :'
+    pass
+done
+
 printf '%s real-translator edit CLI cases passed\n' "$count"
